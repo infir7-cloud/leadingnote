@@ -447,7 +447,7 @@
       // 기사 등락률은 그 기사의 첫 종목 것이라, 다른 종목을 골랐을 때는 숫자를 붙이지 않아요
       rows.some(function(r){ var L = (r.stocks || []).filter(function(z){ return z && z.c && !z.idx && /^[0-9A-Z]{6}$/.test(String(z.c)); }), s = L.filter(function(z){ return !used[z.c]; })[0]; if (s) { used[s.c] = 1; top.push({ s: s, chg: s === L[0] ? r.chg : null }); } return top.length >= 3; });
       var chips = top.map(function(t){ var s = t.s; return '<button class="hm-chip" data-a="stock" data-v="' + esc(s.c) + '" data-name="' + esc(s.n) + '">' + esc(s.n) + (t.chg != null && t.chg !== '' ? ' <b>' + pct(Number(t.chg), 2) + '</b>' : '') + '</button>'; }).join('');
-      return hero(G('#5B4CF0', '#7B6CFF'), '<span class="hm-dot"></span>장 열림 · 지금 ' + hm(n), top.length ? '지금 시장을 움직이는<br>재료 ' + top.length + '가지' : '오늘 장, 무엇이<br>움직였을까요?', top.length ? '등락률은 기사 작성 때 기준이에요 · 눌러서 전체 보기 ›' : '재료 뉴스와 데이터로 본 종목을 모았어요', chips ? '<div class="hm-chips">' + chips + '</div>' : '', 'mnOpen');
+      return hero('var(--ln-hero-bg)', '<span class="hm-dot"></span>장 열림 · 지금 ' + hm(n), top.length ? '지금 시장을 움직이는<br>재료 ' + top.length + '가지' : '오늘 장, 무엇이<br>움직였을까요?', top.length ? '등락률은 기사 작성 때 기준이에요 · 눌러서 전체 보기 ›' : '재료 뉴스와 데이터로 본 종목을 모았어요', chips ? '<div class="hm-chips">' + chips + '</div>' : '', 'mnOpen');
     }
     if (S.k === 'pre') {
       var e = S.ep, names = lineupOf(e, S.p), from = kms(S.today + 'T15:30'), pr = Math.max(4, Math.min(100, (n - from) / (S.st - from) * 100));
@@ -464,8 +464,8 @@
     if (S.k === 'after') {
       var ep = S.ep, pub = ep && ep.published, op = uniqBy(openPicks(pub ? ep : null), function(k){ return k.stock_code; }), lk = pub ? (ep.picks || []).filter(function(k){ return k.kind === 'secret' && !k.revealed; }).length : 0;
       var chips2 = op.slice(0, 6).map(function(u){ var k = u.v; return '<button class="hm-chip" data-a="stock" data-v="' + esc(k.stock_code) + '" data-name="' + esc(k.stock_name) + '">' + esc(k.stock_name) + (u.n > 1 ? ' · ' + u.n + '명' : '') + '</button>'; }).join('');
-      var vu = pub && ep.video_url ? '<a class="hm-btn" style="color:#5B4CF0" href="' + esc(ep.video_url) + '" target="_blank" rel="noopener noreferrer">' + IC.play + '다시보기</a>' : '';
-      return hero(G('#5B4CF0', '#3B2DB8'), '방송 끝 · ' + esc(S.p.name) + ' ' + md(S.date),
+      var vu = pub && ep.video_url ? '<a class="hm-btn" style="color:#003672" href="' + esc(ep.video_url) + '" target="_blank" rel="noopener noreferrer">' + IC.play + '다시보기</a>' : '';
+      return hero('var(--ln-hero-bg)', '방송 끝 · ' + esc(S.p.name) + ' ' + md(S.date),
         pub && (op.length + lk) ? '방금 방송에서 나온<br>종목 ' + (op.length + lk) + '개' : '방송 종목을<br>정리하고 있어요',
         pub ? 'AI가 정리하고 운영자가 확인해요' + (lk ? ' · 히든주 ' + lk + '개' : '') : '보통 방송이 끝나고 1시간 안에 올라와요',
         (chips2 ? '<div class="hm-chips">' + chips2 + '</div>' : '') + vu);
@@ -720,9 +720,9 @@
     marks.forEach(function(m){
       var idx = tradingIdx(px, m.date); if (idx < 0 || idx >= cl.length) return; var i = cl.length - 1 - idx, X = x(i), Y = y(cl[i]);
       var lw = Math.min(150, 14 + m.label.length * 11), lx = Math.max(2, Math.min(W - lw - 2, X - lw / 2));
-      g += '<line x1="' + X.toFixed(1) + '" y1="' + pad + '" x2="' + X.toFixed(1) + '" y2="' + (Hh - 26) + '" stroke="#5B4CF0" stroke-dasharray="3 3"/>' +
-        '<circle cx="' + X.toFixed(1) + '" cy="' + Y.toFixed(1) + '" r="5" fill="#5B4CF0" stroke="#fff" stroke-width="2"/>' +
-        '<rect x="' + lx.toFixed(1) + '" y="' + (Hh - 24) + '" width="' + lw + '" height="22" rx="7" fill="#5B4CF0"/><text x="' + (lx + lw / 2).toFixed(1) + '" y="' + (Hh - 9) + '" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">' + esc(m.label) + '</text>';
+      g += '<line x1="' + X.toFixed(1) + '" y1="' + pad + '" x2="' + X.toFixed(1) + '" y2="' + (Hh - 26) + '" style="stroke:var(--ln-ink)" stroke-dasharray="3 3"/>' +
+        '<circle cx="' + X.toFixed(1) + '" cy="' + Y.toFixed(1) + '" r="5" style="fill:var(--ln-ink);stroke:var(--ln-card)" stroke-width="2"/>' +
+        '<rect x="' + lx.toFixed(1) + '" y="' + (Hh - 24) + '" width="' + lw + '" height="22" rx="7" style="fill:var(--ln-ink)"/><text x="' + (lx + lw / 2).toFixed(1) + '" y="' + (Hh - 9) + '" text-anchor="middle" font-size="11" font-weight="800" style="fill:var(--ln-card)">' + esc(m.label) + '</text>';
       if (m.target && m.target <= hi) g += '<line x1="0" y1="' + y(m.target).toFixed(1) + '" x2="' + W + '" y2="' + y(m.target).toFixed(1) + '" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/><text x="' + (W - 4) + '" y="' + (y(m.target) - 5).toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="currentColor">목표 ' + won(m.target) + '</text>';
     });
     var last = cl.length - 1;
@@ -790,7 +790,7 @@
       if (i === 4 && !isNow) s += '<rect x="' + (X0 + 72) + '" y="' + (y + FH - 26) + '" width="32" height="26" rx="3" fill="' + ink + '" opacity=".75"/>';
       if (isBc) { // 방송 때 위치 깃발
         var fx = X0 + BW + 2;
-        s += '<line x1="' + fx + '" y1="' + (y + 6) + '" x2="' + fx + '" y2="' + (y + 40) + '" stroke="' + ink + '" stroke-width="2"/><path d="M' + fx + ' ' + (y + 6) + ' L' + (fx + 14) + ' ' + (y + 11) + ' L' + fx + ' ' + (y + 16) + ' Z" fill="#5B4CF0"/>';
+        s += '<line x1="' + fx + '" y1="' + (y + 6) + '" x2="' + fx + '" y2="' + (y + 40) + '" stroke="' + ink + '" stroke-width="2"/><path d="M' + fx + ' ' + (y + 6) + ' L' + (fx + 14) + ' ' + (y + 11) + ' L' + fx + ' ' + (y + 16) + ' Z" style="fill:var(--ln-pri)"/>';
       }
       var lo = px.lo + (px.hi - px.lo) * (F[i][2] - .2);
       var tag = isNow && isBc ? '지금·방송 때' : isNow ? '지금 여기' : isBc ? '방송 때' : '';

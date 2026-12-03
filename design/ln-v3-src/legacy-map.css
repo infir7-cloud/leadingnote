@@ -1,0 +1,25 @@
+/* 옛 색 이름 → v3 값 (03_ln-legacy-bridge.css 를 실제 사이트에 맞춰 넓힌 것)
+   선택자를 일부러 세게(html:root×4) 써요. 기존 화면들이 html:root[data-app][data-theme="dark"] 처럼
+   세게 정의해 둔 옛 색을 모두 이겨야 해서예요. 밝기는 <html data-v3="light|dark"> 하나로만 정해져요. */
+html:root:root:root:root{
+  --bg:var(--ln-bg);--surface:var(--ln-card);--card:var(--ln-card);--raise:var(--ln-raise);--sunk:var(--ln-inset);--bg2:var(--ln-inset);
+  --ink:var(--ln-ink);--ink2:var(--ln-sub);--ink3:var(--ln-muted);--sub:var(--ln-sub);--muted:var(--ln-muted);
+  --line:var(--ln-line);--line2:var(--ln-line-strong);
+  --accent:var(--ln-pri);--acc:var(--ln-pri);--on-accent:var(--ln-on-pri);--on:var(--ln-ok);
+  --accent-soft:var(--ln-tint);--acc-soft:var(--ln-tint);--wn-soft:var(--ln-tint);--soft:var(--ln-tint);
+  --acc-ink:var(--ln-tint-ink);--t2-acc-ink:var(--ln-tint-ink);
+  --up:var(--ln-up);--down:var(--ln-down);--up-soft:var(--ln-up-tint);--down-soft:var(--ln-down-tint);--on-up:#FFFFFF;--on-down:#FFFFFF;
+  --sa:var(--ln-up);--sb:var(--ln-down);--sa-soft:var(--ln-up-tint);--sb-soft:var(--ln-down-tint);--sn:var(--ln-muted);
+  --live:var(--ln-up);--on-live:#FFFFFF;
+  --warn:var(--ln-warn);--warn-soft:var(--ln-warn-tint);--ok:var(--ln-ok);--ok-soft:var(--ln-ok-tint);--good:var(--ln-ok);--bad:var(--ln-up);
+  --t2-y:var(--ln-warn);--t2-ys:var(--ln-warn-tint);--t2-g:var(--ln-ok);--t2-gs:var(--ln-ok-tint);--t2-nav:var(--ln-card);
+  --hint:var(--ln-warn-tint);--hint-ink:var(--ln-warn);--mine:var(--ln-tint);--note:var(--ln-warn-tint);
+  --room:var(--ln-inset);--ad:var(--ln-inset);--ad-line:var(--ln-line);--overlay:var(--ln-overlay);--shadow:var(--ln-shadow);
+  --kakao:var(--ln-kakao);--on-kakao:var(--ln-on-kakao);
+  --t-ln:var(--ln-pri);--t-tools:var(--ln-pri);--t-cm:var(--ln-pri);--t-note:var(--ln-pri);--t-fun:var(--ln-pri);
+  --f-ui:var(--ln-font);--f-mono:var(--ln-font);--f-mark:var(--ln-font);--f-home:var(--ln-font);--f:var(--ln-font);
+}
+/* 놀이터·노트 등 따로 정한 바탕(베이지 등)도 테마 바탕으로 */
+html:root:root:root:root body{background-color:var(--ln-bg)}
+/* 색을 따로 정하지 않은 링크: 브라우저 기본 파랑·보라 대신 v3 링크 색 (다크는 밝은 스틸). 우선순위 0이라 화면에서 정한 색이 있으면 그쪽이 이겨요 */
+:where(html[data-v3]) a:where(:link, :visited){color:var(--ln-accent)}

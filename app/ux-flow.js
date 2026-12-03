@@ -12,7 +12,7 @@
   var PEEK = { stock: 1, expert: 1 };
 
   var CSS = [
-    '.fl-press{box-shadow:inset 0 0 0 999px rgba(91,76,240,.08)!important;transition:box-shadow .08s}',
+    '.fl-press{box-shadow:inset 0 0 0 999px rgba(0,54,114,.08)!important;transition:box-shadow .08s}',
     '.fl-can{cursor:pointer}',
     'html.fl-open,html.fl-open body{overflow:hidden!important}',
     '.fl-scrim{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}',

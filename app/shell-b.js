@@ -455,7 +455,7 @@
           '<button type="button" data-bn-go="watch">' + svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>') + '관심 종목</button>' +
           '<button type="button" data-bn-go="alerts">' + svg('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>') + '알림</button>' +
           '<button type="button" data-bn-go="experts">' + IC.bc + '방송 전문가</button>' +
-          '<button type="button" data-bn-go="theme">' + IC.moon + '화면 밝기</button></div>';
+          '<button type="button" data-bn-go="theme">' + IC.moon + '화면 설정</button></div>';
         grid += myBuyHTML(w);
       return grid;
     }, { id: 'shell.my', order: 10 });
@@ -482,7 +482,8 @@
       if (fo) { e.preventDefault(); e.stopPropagation(); var fk = fo.getAttribute('data-bn-fold'); FOLD[fk] = !FOLD[fk]; var sy2 = w.scrollY; try { w.render(); w.scrollTo(0, sy2); } catch (er) {} return; }
       var b = e.target.closest && e.target.closest('[data-bn-go]'); if (!b) return;
       e.preventDefault(); e.stopPropagation();
-      var r = b.getAttribute('data-bn-go'); if (r === 'size' || r === 'theme') toggleTheme(); else go('ln', r);
+      /* (12/3 UI v3) MY 바로가기 '화면' → 밝기 3칸 · 글자 크기 2칸 시트 */
+      var r = b.getAttribute('data-bn-go'); if (r === 'size' || r === 'theme') { if (SH.openSettings) SH.openSettings(); else toggleTheme(); } else go('ln', r);
     }, true);
     var rzT = null, wasWide = null;
     w.addEventListener('resize', function(){ clearTimeout(rzT); rzT = setTimeout(function(){ var nw = wideBc(); if (nw === wasWide) return; wasWide = nw; try { var v = w.view && w.view(); if (v && v.t === 'pbcwk') w.render(); } catch (e) {} }, 200); });
@@ -839,9 +840,12 @@
     Array.prototype.forEach.call(document.querySelectorAll('.bn-th'), function(b){ b.innerHTML = (dark ? IC.sun : IC.moon) + '<span>' + (dark ? '밝은 화면' : '어두운 화면') + '</span>'; b.setAttribute('aria-pressed', String(dark)); });
   }
   function toggleTheme(){
+    /* (12/3 UI v3) 밝기는 ln-v3.js(LNTheme)가 한 곳에서 정해요 — 기기 설정·글자 크기도 함께 */
+    if (window.LNTheme) { window.LNTheme.toggle(); paintTheme(); closeDrawer(true); return; }
     C.theme = C.theme === 'dark' ? 'light' : 'dark'; C.size = 'm';
     applyAll(); paintTheme(); closeDrawer(true);
   }
+  window.__bnPaintTheme = paintTheme;
   paintTheme();
 
   // ---- 탭 화면은 처음 누를 때 만들어요 (11/22)

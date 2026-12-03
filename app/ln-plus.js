@@ -904,7 +904,7 @@
     var g = c.createLinearGradient(0, 0, W, W); g.addColorStop(0, '#4E3FE8'); g.addColorStop(1, '#8A5CF6'); c.fillStyle = g; c.fillRect(0, 0, W, W);
     c.globalAlpha = .08; c.fillStyle = '#fff'; c.beginPath(); c.arc(W - 120, 140, 260, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
     function rr(x, y, w2, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w2, y, x + w2, y + h, r); c.arcTo(x + w2, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w2, y, r); c.closePath(); }
-    c.fillStyle = '#fff'; rr(80, 80, 64, 64, 18); c.fill(); c.fillStyle = '#5B4CF0';
+    c.fillStyle = '#fff'; rr(80, 80, 64, 64, 18); c.fill(); c.fillStyle = '#003672';
     [[96, 20], [109, 34], [122, 46]].forEach(function(b){ rr(b[0], 128 - b[1], 10, b[1], 4); c.fill(); });
     c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '700 40px ' + F; c.textBaseline = 'middle'; c.fillText('리딩노트 성적표', 166, 113);
     c.textBaseline = 'alphabetic'; c.fillStyle = '#fff';

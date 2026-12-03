@@ -12,6 +12,7 @@
 <script src="ux-polish.js?v=9"></script>
 <script>window.__bnHash0=location.hash;</script>
 <script src="ln-theme.js?v=27"></script>
+<script src="ln-v3.js?v=1"></script>
 <script src="live-data.js?v=6"></script>
 <script src="community-live.js?v=5"></script>
 
@@ -74,8 +75,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .menubtn{width:2.75rem;padding:0;justify-content:center;border-radius:.75rem;color:var(--ink);border-color:var(--line);background:var(--surface)}
 .menubtn svg{width:1.35rem;height:1.35rem}
 /* 서비스별 톤: 정보=라임(신호·성과) · 도구=틸(정밀·계산) · 커뮤니티=앰버(대화·온기) */
-:root{--t-ln:#C6F25E;--t-tools:#4FD1C5;--t-note:#9D93FF;--t-cm:#FFB547;--t-fun:#FF8FA3}
-:root[data-theme="light"]{--t-ln:#3F6F00;--t-tools:#00756B;--t-note:#5B4CF0;--t-cm:#A85B00;--t-fun:#C2185B}
+:root{--t-ln:#C6F25E;--t-tools:#4FD1C5;--t-note:#D6E4F5;--t-cm:#FFB547;--t-fun:#FF8FA3}
+:root[data-theme="light"]{--t-ln:#3F6F00;--t-tools:#00756B;--t-note:#003672;--t-cm:#A85B00;--t-fun:#C2185B}
 html[data-app="tools"]{--bg:#08121A;--surface:#0D1A24;--raise:#12222E;--line:#1D3140;--ink2:#8DA2AE;--accent:#4FD1C5;--on-accent:#032420;--acc-soft:rgba(79,209,197,.12)}
 html[data-app="tools"][data-theme="light"]{--bg:#EEF5F7;--surface:#FFFFFF;--raise:#F3F8FA;--line:#D2E0E6;--ink2:#4E636D;--accent:#00756B;--on-accent:#FFFFFF;--acc-soft:rgba(0,117,107,.08)}
 html[data-app="cm"]{--bg:#120F0B;--surface:#1A1611;--raise:#221D16;--line:#342C22;--ink2:#A99C8B;--accent:#FFB547;--on-accent:#221400;--acc-soft:rgba(255,181,71,.12)}
@@ -427,10 +428,12 @@ function fillAds(){document.querySelectorAll('[data-ad]').forEach(fillAd)}
 /* ===== 화면 밝기 (글자 크기 버튼은 노출하지 않아요) ===== */
 function openSettings(){
   $('layer').innerHTML='<div class="scrim" data-s="close"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-h">'+
-    '<div class="sheet-h"><h2 id="set-h">화면 밝기</h2><button class="x" data-s="close" aria-label="닫기">×</button></div>'+
-    '<div><p class="sl" hidden>화면 밝기</p><div class="seg" role="group" aria-label="화면 밝기"><button data-s="theme" data-v="dark" aria-pressed="'+(C.theme==='dark')+'">어두운 화면</button><button data-s="theme" data-v="light" aria-pressed="'+(C.theme==='light')+'">밝은 화면</button></div>'+
-    '<p class="hint" style="margin-top:.5rem">정보 · 도구 · 커뮤니티에 한 번에 적용돼요. 글씨가 잘 안 보이면 밝은 화면을 써 보세요.</p></div>'+
-    '<div style="border-top:1px solid var(--line);padding-top:1rem;display:flex;flex-direction:column;gap:.4rem"><a class="btn btn-block" href="ops.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">운영실 (관리자)</a><p class="hint">운영자 전용 화면이에요. 운영자 계정으로 로그인해야 들어갈 수 있어요.</p></div>'+
+    '<div class="sheet-h"><h2 id="set-h">화면</h2><button class="x" data-s="close" aria-label="닫기">×</button></div>'+
+    (function(){var g=window.LNTheme?LNTheme.get():{theme:C.theme,large:false};/* 12/3 UI v3: 밝기 3칸 · 글자 크기 2칸 */
+     return '<div><p class="sl">밝기</p><div class="seg" role="group" aria-label="화면 밝기" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button data-s="theme" data-v="light" aria-pressed="'+(g.theme==='light')+'">밝게</button><button data-s="theme" data-v="dark" aria-pressed="'+(g.theme==='dark')+'">어둡게</button><button data-s="theme" data-v="system" aria-pressed="'+(g.theme==='system')+'">기기 설정</button></div>'+
+     '<p class="sl" style="margin-top:.75rem">글자 크기</p><div class="seg" role="group" aria-label="글자 크기"><button data-s="size" data-v="m" aria-pressed="'+!g.large+'">기본</button><button data-s="size" data-v="l" aria-pressed="'+g.large+'">크게</button></div>'+
+     '<p class="hint" style="margin-top:.5rem">모든 화면에 한 번에 적용돼요. 기기 설정은 휴대폰이 어두운 화면이면 어둡게 보여요.</p></div>'})()+
+    '<div style="border-top:1px solid var(--line);padding-top:1rem;display:flex;flex-direction:column;gap:.4rem"><a class="btn btn-block" href="ops.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;color:var(--ink)">운영실 (관리자)</a><p class="hint">운영자 전용 화면이에요. 운영자 계정으로 로그인해야 들어갈 수 있어요.</p></div>'+
   '</div></div>';
   var b=$('layer').querySelector('[aria-pressed="true"]');if(b)b.focus();
 }
@@ -441,8 +444,8 @@ $('layer').addEventListener('click',function(e){
   var b=e.target.closest('[data-s]');if(!b)return;
   var a=b.getAttribute('data-s'),v=b.getAttribute('data-v');
   if(a==='close'){if(b.classList.contains('scrim')&&e.target!==b)return;closeSheet()}
-  else if(a==='size'){C.size=v;save();applyAll();openSettings()}
-  else if(a==='theme'){C.theme=v;save();applyAll();openSettings()}
+  else if(a==='size'){if(window.LNTheme)LNTheme.setLarge(v==='l');else{C.size=v;save();applyAll()}openSettings()}
+  else if(a==='theme'){if(window.LNTheme)LNTheme.set(v);else{C.theme=v;save();applyAll()}openSettings()}
   else if(a==='admin'){closeSheet();openAdmin('dash')}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('layer').innerHTML)closeSheet()});

@@ -16,7 +16,7 @@ import { firstScreen } from "./budget.mjs";
 const ROOT = process.cwd();
 const OUT = join(ROOT, "dist");
 // 배포하지 않는 것
-const SKIP = new Set([".git", ".github", "node_modules", "scripts", "dist", "cf", "package.json", "package-lock.json", ".gitignore", "README.md", "redirect-repo"]);
+const SKIP = new Set([".git", ".github", "node_modules", "scripts", "dist", "cf", "package.json", "package-lock.json", ".gitignore", "README.md", "redirect-repo", "design"]); // design/ = UI 디자인 묶음 원본(배포 안 함)
 const SKIP_EXT = new Set([".map", ".md", ".sql", ".mjs"]);
 // 이미 압축된 외부 라이브러리는 그대로 복사해요
 const AS_IS = new Set(["supabase.js"]);
