@@ -23,3 +23,12 @@ html:root:root:root:root{
 html:root:root:root:root body{background-color:var(--ln-bg)}
 /* 색을 따로 정하지 않은 링크: 브라우저 기본 파랑·보라 대신 v3 링크 색 (다크는 밝은 스틸). 우선순위 0이라 화면에서 정한 색이 있으면 그쪽이 이겨요 */
 :where(html[data-v3]) a:where(:link, :visited){color:var(--ln-accent)}
+/* 셸 상단 바 = v3 네이비 바 (라이트 #003672 · 다크 딥네이비) */
+html:root:root:root:root #bn-top{background:var(--ln-header-bg);color:var(--ln-header-ink);border-bottom-color:transparent;box-shadow:none}
+html:root:root:root:root #bn-top .bn-wm,html:root:root:root:root #bn-top .bn-wm b{color:var(--ln-header-ink)}
+html:root:root:root:root #bn-top .bn-wm small{color:var(--ln-header-ink-dim)}
+html:root:root:root:root #bn-top .bn-ga{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:var(--ln-header-ink)}
+html:root:root:root:root #bn-top .bp-nm,html:root:root:root:root #bn-top .bp-rk{color:var(--ln-header-ink)}
+html:root:root:root:root #bn-top .bp-tl-l,html:root:root:root:root #bn-top .bp-tl-s,html:root:root:root:root #bn-top .bp-mt,html:root:root:root:root #bn-top .bp-tm{color:var(--ln-header-ink-dim)}
+html:root:root:root:root #bn-top .bp-tl{background:rgba(255,255,255,.16)!important;color:var(--ln-header-ink)!important;border-color:transparent!important}
+html:root:root:root:root #bn-top .bp-tl-s,html:root:root:root:root #bn-top .bp-tl-l{background:transparent!important;color:var(--ln-header-ink)!important;box-shadow:none!important;border-color:transparent!important}

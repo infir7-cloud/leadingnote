@@ -19,7 +19,7 @@
   var CSS = __CSS__;   /* 맨 아래 CSS 원문 (design/ln-v3-src/01_ln-ui-v3.css 에서 바탕 규칙만 빼고 + 옛 색 연결) */
   var KEY = 'ln.theme', KEY_L = 'ln.fontLarge', SITE = 'site.v1';
   var FONT = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css';
-  var COLOR = { light: '#F7FAFD', dark: '#141E30' };   /* 주소창 색 = 지금 바탕색 (상단 네이비 바는 화면 구조 단계에서) */
+  var COLOR = { light: '#003672', dark: '#101827' };   /* 주소창 색 = 상단 네이비 바 색 */
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function read(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
@@ -103,6 +103,11 @@
     try { new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
     scan();
   }
+  /* 주소창 색: 다른 스크립트가 바탕색으로 덮어써도 네이비 바 색으로 되돌려요 */
+  (function () {
+    var m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
+    try { new MutationObserver(function () { var c = COLOR[eff()]; if (m.content !== c) m.content = c; }).observe(m, { attributes: true, attributeFilter: ['content'] }); } catch (e) { }
+  })();
   /* MY › 화면 칸(밝기·글자 크기) 버튼: data-v3-theme="light|dark|system" · data-v3-large="0|1" */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-v3-theme],[data-v3-large]'); if (!b) return;
