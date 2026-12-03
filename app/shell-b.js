@@ -455,8 +455,8 @@
           '<button type="button" data-bn-go="watch">' + svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>') + '관심 종목</button>' +
           '<button type="button" data-bn-go="alerts">' + svg('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>') + '알림</button>' +
           '<button type="button" data-bn-go="experts">' + IC.bc + '방송 전문가</button>' +
-          '<button type="button" data-bn-go="theme">' + IC.moon + '화면 설정</button></div>';
-        grid += myBuyHTML(w);
+          '<button type="button" data-bn-go="watch">' + svg('<path d="M4 7h16v12H4z"/><path d="M8 7V5h8v2"/><path d="M9 13h6"/>') + '내가 산 가격</button></div>';   /* (12/4 v3 6-4) 화면 밝기는 아래 「화면」 칸 한 곳에서 */
+        /* (12/4 UI v3 6-2) 내 매수가 기록은 MY에서 빼고 관심종목 화면 아래 「내가 산 가격」으로 옮겼어요 (ln-v3-screens.js) */
       return grid;
     }, { id: 'shell.my', order: 10 });
     w.document.addEventListener('input', function(e){
@@ -513,9 +513,10 @@
     need.forEach(function(c){ MBQ.want[c] = 1; }); MBQ.busy = true;
     Promise.resolve(c0.from('stocks').select('code,close,as_of').in('code', need)).then(function(r){
       MBQ.busy = false; (r && r.data || []).forEach(function(s){ MBQ.px[s.code] = s; if (s.as_of && s.as_of > MBQ.asOf) MBQ.asOf = s.as_of; });
-      try { if (w.S && w.S.tab === 'more' && !w.S.stack.length) w.render(); } catch (e) {}
+      try { if (w.S && (w.S.tab === 'more' || w.S.tab === 'watch') && !w.S.stack.length) w.render(); } catch (e) {}
     }, function(){ MBQ.busy = false; });
   }
+  window.__bnMyBuy = function(w){ return myBuyHTML(w); };   /* 관심종목 화면에서 불러요 (ln-v3-screens.js) */
   function myBuyHTML(w){
     var L = mbLoad(); mbPx(w, L);
     var lic = pxOK();
@@ -526,12 +527,12 @@
         '<button type="button" class="bn-mb-x" data-bn-mb="del" data-i="' + i + '" aria-label="' + esc(x.n) + ' 기록 지우기">×</button></li>';
     }).join('');
     var asOf = MBQ.asOf ? (+MBQ.asOf.slice(5, 7)) + '월 ' + (+MBQ.asOf.slice(8, 10)) + '일 ' : '';
-    return '<section class="t2-sec bn-mb" aria-labelledby="bn-mb-h"><div class="t2-h" id="bn-mb-h" style="cursor:default">내 매수가 기록<span class="n">' + L.length + '</span></div>' +
+    return '<section class="t2-sec bn-mb" aria-labelledby="bn-mb-h"><div class="t2-h" id="bn-mb-h" style="cursor:default">내가 산 가격<span class="n">' + L.length + '</span></div>' +
       '<p class="bn-mb-sub">' + (lic ? '산 가격을 적어 두면 ' + asOf + '장 마감 가격 기준 수익률을 보여 드려요.' : '산 가격을 적어 두고 네이버에서 본 지금 가격을 넣으면 수익률을 계산해 드려요.') + ' 이 기기에만 저장돼요.</p>' +
       (L.length ? '<ul class="bn-mb-l">' + rows + '</ul>' : '') +
       '<div class="bn-mb-f"><label for="bn-mb-name">종목 이름</label><input id="bn-mb-name" list="bn-mb-dl" autocomplete="off" placeholder="예: 삼성전자"><datalist id="bn-mb-dl"></datalist>' +
       '<div class="bn-mb-2"><div><label for="bn-mb-price">산 가격 (1주)</label><input id="bn-mb-price" inputmode="numeric" autocomplete="off" placeholder="예: 41,000"></div><div><label for="bn-mb-qty">수량 (선택)</label><input id="bn-mb-qty" inputmode="numeric" autocomplete="off" placeholder="예: 10"></div></div>' +
-      '<p class="bn-mb-err" id="bn-mb-err" role="alert"></p><button type="button" class="bn-mb-add" data-bn-mb="add">매수가 기록하기</button></div>' +
+      '<p class="bn-mb-err" id="bn-mb-err" role="alert"></p><button type="button" class="bn-mb-add" data-bn-mb="add">산 가격 적어 두기</button></div>' +
       '<p class="bn-mb-sub" style="margin-top:.5rem">수수료·세금을 빼기 전 수익률이에요. 사거나 팔라는 권유가 아니에요.</p></section>';
   }
   function mbSuggest(w, q){

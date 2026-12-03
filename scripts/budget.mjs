@@ -8,7 +8,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join, dirname, relative, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 
-const LIMIT_KB = Number(process.env.LN_BUDGET_KB || 420); // gzip 기준. 11/22 측정 약 400KB (그중 ln-data.js 가 160KB) → 5% 여유
+const LIMIT_KB = Number(process.env.LN_BUDGET_KB || 430); // gzip 기준. 11/22 측정 약 400KB (그중 ln-data.js 가 160KB) → 5% 여유 · 12/4 UI v3(ln-v3.js·ln-v3-screens.js·필요할 때만 받는 ln-chart.js 포함 +약 18KB)로 430
 const START = ["app/index.html", "app/ln.html"];
 // 파일 안에서 다른 우리 파일을 부르는 자리: src="a.js?v=..", href="b.css?v=..", 'c.js?v=..'
 const REF = /["'(]([A-Za-z0-9_\-./]*?[A-Za-z0-9_\-]+\.(?:js|css))(?:\?v=[A-Za-z0-9._-]*)?["')]/g;
