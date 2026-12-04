@@ -7,7 +7,7 @@
 <title>노트</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-/* 리딩노트 · 노트 (커뮤니티 자리) — 왜 올랐게? · 오늘의 테마 · 이번 주 일정
+/* 리딩노트 · 노트 (커뮤니티 자리) — 조간 · 석간 · 왜 올랐게? · 오늘의 테마 · 이번 주 일정
    색은 리딩노트 바이올렛 체계(ln-theme.js)와 같은 값을 써요. 밝은 화면이 기본이고, 셸이 어두운 화면을 알려 주면 바꿔요. */
 :root{--bg:#F2F4F6;--surface:#FFFFFF;--raise:#F7F8FA;--sunk:#EEF0F3;--line:#E5E8EB;--ink:#191F28;--ink2:#4E5968;--ink3:#6B7684;
   --accent:#003672;--acc-ink:#003672;--acc-soft:#E6EDF6;--on-accent:#FFFFFF;--up:#F04452;--up-soft:#FFEEF0;--down:#3182F6;
@@ -61,6 +61,14 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 .sched li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.sched li:last-child{border:0}
 .sched .d{flex:none;width:70px;font-weight:800}.sched .past{color:var(--ink3)}
 .sched .res{margin-top:2px;font-size:15px;font-weight:700;color:var(--ok)}
+.hook{margin-top:10px;font-size:17px;font-weight:700;line-height:1.55;color:var(--ink2)}
+.lu{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--raise)}
+.lu>b{display:block;font-size:15px;margin-bottom:6px}.lu li{display:flex;gap:12px;padding:5px 0;font-size:15.5px;color:var(--ink2)}.lu .t{flex:none;width:52px;font-weight:800;color:var(--ink)}
+.it{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.it h3{font-size:18px;font-weight:800;line-height:1.4}
+.it .e{margin-top:6px;font-size:16.5px;color:var(--ink)}.it .m{margin-top:6px;font-size:15px;color:var(--ink3)}
+.it .e:before{content:"쉽게 말하면 ";font-weight:800;color:var(--acc-ink)}.it .m:before{content:"더 알아보기 ";font-weight:800}
+.it a{display:inline-flex;align-items:center;min-height:40px;font-size:14px;font-weight:800;color:var(--acc-ink)}
 .q{margin-top:14px;padding:16px;border-radius:16px;background:var(--acc-soft);color:var(--acc-ink);font-size:17px;font-weight:800;text-align:center}
 .lock{display:flex;align-items:center;gap:12px;margin-top:14px;padding:16px;border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink2)}
 .lock svg{width:26px;height:26px;flex:none;color:var(--ink3)}
@@ -110,8 +118,11 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 var CORNER = {
   why:   { name: '왜 올랐게?',  icon: '🤔', when: '월요일 오전 8:00' },
   theme: { name: '오늘의 테마', icon: '🔥', when: '평일 오후 4:00' },
-  week:  { name: '이번 주 일정', icon: '📅', when: '월요일 오전 7:30' }
+  week:  { name: '이번 주 일정', icon: '📅', when: '월요일 오전 7:30' },
+  morning: { name: '조간', icon: '☀️', when: '평일 오전 7:30' },
+  evening: { name: '석간', icon: '🌙', when: '평일 오후 5:30' }
 };
+var ORDER = ['morning', 'week', 'why', 'theme', 'evening'];
 var DISC = '본 콘텐츠는 투자 권유가 아니며, 투자 판단의 책임은 본인에게 있습니다.';
 var S = { route: 'home', list: null, posts: {}, err: null, revealTimer: null };
 var $v = document.getElementById('v');
@@ -196,7 +207,7 @@ function vHome(){
   if (!S.list) return skel(3);
   var h = weekPlan() + '<div class="sec" style="margin-top:6px"><h2>오늘의 노트</h2><span class="sub">댓글로 같이 생각해요</span></div>';
   if (S.err) h += '<div class="card empty">' + esc(S.err) + '<br><button class="btn s" data-a="retry" style="margin-top:12px">다시 불러오기</button></div>';
-  ['why', 'theme', 'week'].forEach(function(k){
+  ORDER.forEach(function(k){
     var p = latest(k), c = CORNER[k];
     if (!p) { h += '<div class="cn"><div class="kick">' + c.icon + ' ' + c.name + ' <span>· ' + c.when + '</span></div><p class="sub" style="margin-top:8px">' + esc(c.when) + '에 올라와요. 그동안 방송 종목을 먼저 보세요.</p><button class="btn s" data-v3bc="1" style="margin-top:10px">방송 종목 보기 ›</button></div>'; return; }
     var badge = k === 'why' ? (p.revealed ? '<span class="tag t-ok">정답 공개됨</span>' : '<span class="tag t-wait">정답은 ' + esc(timeK(p.reveal_at)) + ' 공개</span>') : '';
@@ -230,6 +241,17 @@ function vPost(id){
     if (b.lines && b.lines.length) h += '<ol class="lines">' + b.lines.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>';
     if (p.result_line) h += '<p class="result"><b>결과 한 줄</b><br>' + esc(p.result_line) + '</p>';
     if (p.question) h += '<p class="q">' + esc(p.question) + '</p>';
+  } else if (p.corner === 'morning' || p.corner === 'evening') {
+    if (b.hook) h += '<p class="hook">' + esc(b.hook) + '</p>';
+    function lu(t, a){ return a && a.length ? '<div class="lu"><b>' + t + '</b><ul>' + a.map(function(r){ return '<li><span class="t">' + esc(r.t) + '</span><span>' + esc(r.name) + '</span></li>'; }).join('') + '</ul></div>' : ''; }
+    h += lu(p.corner === 'morning' ? '오늘 방송' : '오늘 방송', b.lineup) + lu('내일 방송', b.next);
+    (b.items || []).forEach(function(i){
+      h += '<div class="it"><h3>' + esc(i.head) + '</h3>' + (i.easy ? '<p class="e">' + esc(i.easy) + '</p>' : '') + (i.more ? '<p class="m">' + esc(i.more) + '</p>' : '') +
+        (i.code ? '<button class="back" style="min-height:40px;margin:2px 0 0 -6px;font-size:14.5px;color:var(--acc-ink)" data-stock="' + esc(i.code) + '" data-name="' + esc(i.corp || i.head) + '">' + esc(i.corp || '종목') + ' 보기 ›</button> ' : '') +
+        (i.src && /^https:\/\//.test(i.src.url || '') ? '<a href="' + esc(i.src.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.src.label || '원문') + ' ›</a>' : '') + '</div>';
+    });
+    if (b.basis) h += '<p class="src">' + esc(b.basis) + '</p>';
+    if (p.question) h += '<p class="q">' + esc(p.question) + '</p>';
   } else {
     h += '<ul class="sched">' + (b.items || []).map(function(i){ return '<li><span class="d' + (i.res ? ' past' : '') + '">' + esc(i.d) + '</span><span><b' + (i.res ? ' class="past"' : '') + '>' + esc(i.what) + '</b>' + (i.res ? '<p class="res">결과: ' + esc(i.res) + '</p>' : '') + '</span></li>'; }).join('') + '</ul>';
     if (p.question) h += '<p class="q">' + esc(p.question) + '</p>';
@@ -254,7 +276,7 @@ function vComments(p){
   if (!cs.length) h += '<p class="empty">첫 댓글을 남겨 주세요</p>';
   if (p.can_write) {
     h += isMember()
-      ? '<div class="write"><textarea id="cin" maxlength="300" rows="1" placeholder="' + (p.corner === 'why' ? '어떤 이유일지 적어 주세요' : p.corner === 'theme' ? '생각과 이유를 함께 적어 주세요' : '궁금한 일정과 이유를 적어 주세요') + '" aria-label="댓글 쓰기"></textarea><button class="btn p" data-a="post" data-id="' + p.id + '">등록</button></div><p class="hint">링크·전화번호·오픈채팅·종목 추천 글은 자동으로 가려져요.</p>'
+      ? '<div class="write"><textarea id="cin" maxlength="300" rows="1" placeholder="' + (p.corner === 'why' ? '어떤 이유일지 적어 주세요' : p.corner === 'theme' ? '생각과 이유를 함께 적어 주세요' : (p.corner === 'morning' || p.corner === 'evening') ? '오늘 소식 중 궁금한 점이나 생각을 적어 주세요' : '궁금한 일정과 이유를 적어 주세요') + '" aria-label="댓글 쓰기"></textarea><button class="btn p" data-a="post" data-id="' + p.id + '">등록</button></div><p class="hint">링크·전화번호·오픈채팅·종목 추천 글은 자동으로 가려져요.</p>'
       : '<button class="btn s" data-a="login" style="margin-top:14px">카카오로 가입하고 댓글 쓰기</button><p class="hint">읽기는 누구나 돼요.</p>';
   } else if (p.corner === 'why') h += '<p class="hint" style="text-align:center">정답이 공개돼서 댓글을 마감했어요</p>';
   return h + '</section>';
