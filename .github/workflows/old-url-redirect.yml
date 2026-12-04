@@ -28,7 +28,7 @@ jobs:
           LN_SITE: ${{ vars.LN_SITE }}
         run: node scripts/make-redirect-repo.mjs "${LN_SITE:-https://leadingnote.co.kr}"
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: redirect-repo
       - id: deploy
