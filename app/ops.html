@@ -216,29 +216,89 @@ function viewLogin(msg){
   '<form id="lf"><label class="f"><b>이메일</b><input type="email" id="le" autocomplete="username" required></label>'+
   '<label class="f"><b>비밀번호</b><input type="password" id="lp" autocomplete="current-password" required></label>'+
   '<button class="btn p" style="width:100%">로그인</button></form></div></div>';
-  $('#lf').onsubmit=function(ev){ev.preventDefault();var b=$('#lf button');b.disabled=true;
+  $('#lf').onsubmit=function(ev){ev.preventDefault();var b=$('#lf button');
+    var lk=lockLeft();if(lk){viewLogin('로그인을 여러 번 틀려서 '+lk+'분 동안 잠겼어요');return}
+    b.disabled=true;
     sb.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value}).then(function(r){
-      if(r.error)throw r.error;return start();
-    }).catch(function(e){viewLogin(/Invalid login/i.test(e.message)?'이메일이나 비밀번호가 맞지 않아요':errText(e))});
+      if(r.error)throw r.error;lockReset();return start();
+    }).catch(function(e){var bad=/Invalid login/i.test(e.message);if(bad)lockFail();viewLogin(bad?'이메일이나 비밀번호가 맞지 않아요'+lockHint():errText(e))});
   };
+}
+// ── 로그인 잠금 (이 기기 기준 · 5번 틀리면 15분). 서버 쪽은 Supabase 로그인 횟수 제한과 2단계 인증이 막아요.
+var LK='ln.ops.lock';
+function lockGet(){try{return JSON.parse(localStorage.getItem(LK))||{n:0,until:0}}catch(e){return{n:0,until:0}}}
+function lockSet(v){try{localStorage.setItem(LK,JSON.stringify(v))}catch(e){}}
+function lockLeft(){var v=lockGet();return v.until>Date.now()?Math.ceil((v.until-Date.now())/60000):0}
+function lockFail(){var v=lockGet();v.n=(v.until&&v.until<Date.now()?0:v.n)+1;if(v.n>=5){v.until=Date.now()+15*60000;v.n=0}lockSet(v)}
+function lockReset(){lockSet({n:0,until:0})}
+function lockHint(){var v=lockGet();return v.until>Date.now()?' · 15분 동안 잠겼어요':v.n>=3?' · '+(5-v.n)+'번 더 틀리면 15분 잠겨요':''}
+
+// ── 2단계 인증 (휴대폰 인증 앱 6자리 · Google Authenticator 등)
+// 2단계 인증을 켠 운영자는 6자리까지 넣어야 운영자 권한이 생겨요 (서버 is_admin 이 확인해요).
+function viewMfa(factorId,msg){
+  $('#app').innerHTML='<div class="wrap"><div class="card login"><div class="logo" style="font-size:20px;margin-bottom:4px">2단계 인증</div>'+
+  '<p class="lead">휴대폰 인증 앱에 보이는 6자리 숫자를 넣어 주세요.</p>'+(msg?'<div class="msg bad">'+esc(msg)+'</div>':'')+
+  '<form id="mf"><label class="f"><b>6자리 숫자</b><input type="text" id="mc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>'+
+  '<button class="btn p" style="width:100%">확인</button></form><button class="btn s" id="mfo" style="width:100%;margin-top:8px">다른 계정으로 로그인</button></div></div>';
+  $('#mc').focus();
+  $('#mfo').onclick=function(){sb.auth.signOut().then(function(){viewLogin()})};
+  $('#mf').onsubmit=function(ev){ev.preventDefault();
+    var lk=lockLeft();if(lk){viewMfa(factorId,'여러 번 틀려서 '+lk+'분 동안 잠겼어요');return}
+    $('#mf button').disabled=true;
+    sb.auth.mfa.challengeAndVerify({factorId:factorId,code:$('#mc').value.trim()}).then(function(r){
+      if(r.error)throw r.error;lockReset();return start();
+    }).catch(function(e){lockFail();viewMfa(factorId,'숫자가 맞지 않아요'+lockHint())});
+  };
+}
+// 로그인 뒤: 2단계 인증을 켠 계정이면 6자리를 먼저 받아요
+function needMfa(){
+  return sb.auth.mfa.getAuthenticatorAssuranceLevel().then(function(r){
+    var d=r.data||{};if(!(d.currentLevel==='aal1'&&d.nextLevel==='aal2'))return null;
+    return sb.auth.mfa.listFactors().then(function(f){var t=((f.data&&f.data.totp)||[]).filter(function(x){return x.status==='verified'})[0];return t?t.id:null});
+  }).catch(function(){return null});
+}
+// 운영실 위쪽 '2단계 인증' 버튼: 아직이면 켜기(QR 코드), 켜져 있으면 안내만
+function mfaSetup(){
+  var m=$('#main');
+  sb.auth.mfa.listFactors().then(function(f){
+    var all=(f.data&&f.data.all)||[],on=all.filter(function(x){return x.factor_type==='totp'&&x.status==='verified'});
+    if(on.length){m.innerHTML='<div class="card"><b>2단계 인증이 켜져 있어요</b><p class="hint">로그인할 때마다 휴대폰 인증 앱의 6자리를 넣어야 해요. 휴대폰을 바꾸면 다른 운영자에게 초기화를 부탁하거나 Supabase 대시보드(Authentication → Users)에서 인증 수단을 지워 주세요.</p></div>';return}
+    // 끝내지 못한 등록은 지우고 새로 시작해요
+    return Promise.all(all.filter(function(x){return x.status!=='verified'}).map(function(x){return sb.auth.mfa.unenroll({factorId:x.id})})).then(function(){
+      return sb.auth.mfa.enroll({factorType:'totp',friendlyName:'운영실 '+new Date().toISOString().slice(0,10)});
+    }).then(function(r){
+      if(r.error)throw r.error;var d=r.data;
+      m.innerHTML='<div class="card"><b>2단계 인증 켜기</b><ol class="hint" style="padding-left:18px;margin:8px 0"><li>휴대폰에 Google Authenticator(또는 Microsoft Authenticator) 앱을 설치해요.</li><li>앱에서 + → QR 코드 스캔으로 아래 그림을 찍어요.</li><li>앱에 나온 6자리를 넣고 확인을 눌러요.</li></ol>'+
+        '<img alt="2단계 인증 QR 코드" src="'+esc(d.totp.qr_code)+'" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:12px">'+
+        '<p class="hint">QR을 못 찍으면 이 글자를 앱에 직접 넣어요: <code>'+esc(d.totp.secret)+'</code></p>'+
+        '<div class="row"><input type="text" id="mfe" inputmode="numeric" maxlength="6" placeholder="6자리 숫자"><button class="btn p" id="mfok">확인</button></div></div>';
+      $('#mfok').onclick=function(){var b=this;b.disabled=true;
+        sb.auth.mfa.challengeAndVerify({factorId:d.id,code:$('#mfe').value.trim()}).then(function(v){if(v.error)throw v.error;flash('ok','2단계 인증을 켰어요. 다음 로그인부터 6자리를 물어봐요');mfaSetup()})
+          .catch(function(e){b.disabled=false;flash('bad','숫자가 맞지 않아요. 앱의 새 숫자로 다시 해 주세요')});
+      };
+    });
+  }).catch(function(e){flash('bad',errText(e))});
 }
 
 function start(){
   return sb.auth.getUser().then(function(r){
     var u=r.data&&r.data.user;if(!u||u.is_anonymous)return viewLogin();
     S.me=u;
+    return needMfa().then(function(fid){if(fid){viewMfa(fid);return 'mfa'}}).then(function(w){if(w==='mfa')return;
     return sb.rpc('is_admin').then(function(a){
       if(a.error||a.data!==true){return sb.auth.signOut().then(function(){viewLogin('이 계정은 운영자 권한이 없어요. 다른 운영자에게 권한을 받아 주세요.')})}
       shell();return loadAll();
+    });
     });
   });
 }
 
 function shell(){
-  $('#app').innerHTML='<header><div class="hd"><div class="logo">리딩노트 <small>운영실</small></div><div class="me"><span class="em">'+esc(S.me.email)+'</span><button class="btn s" id="out">로그아웃</button></div></div>'+
+  $('#app').innerHTML='<header><div class="hd"><div class="logo">리딩노트 <small>운영실</small></div><div class="me"><span class="em">'+esc(S.me.email)+'</span><button class="btn s" id="mfa">2단계 인증</button><button class="btn s" id="out">로그아웃</button></div></div>'+
   '<div id="navw"><button type="button" class="nvb l" aria-label="메뉴 왼쪽으로">‹</button><nav id="nav">'+navOrder([['review','검수 대기 (비공개중)'],['reports','기록 신고'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['experts','전문가'],['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['help','설명 문구'],['pub','공개 기록 (비공개중)'],['audit','고친 기록'],['op','전문가 의견 (비공개중)'],['note','노트'],['set','설정']]).map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav><button type="button" class="nvb r" aria-label="메뉴 오른쪽으로">›</button></div></header>'+
   '<div class="wrap"><div id="cwarn" class="msg warn hide" style="margin-top:12px"></div><div id="dwarn" class="msg warn hide" style="margin-top:12px"></div><div id="flash" class="msg hide"></div><div id="main"><div class="empty">불러오는 중…</div></div></div>';
   $('#out').onclick=function(){sb.auth.signOut().then(function(){viewLogin()})};
+  $('#mfa').onclick=mfaSetup;
   $$('#nav button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
   initNav();
 }

@@ -1,3 +1,14 @@
 node_modules/
 dist/
 redirect-repo/
+# 비밀값 파일은 절대 올리지 않아요 (12/4 보안 강화)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+secrets*.json
+service-account*.json
+*.map
+*.dump
+*.sql.gz

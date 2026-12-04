@@ -1,0 +1,18 @@
+# 의존성 취약점·업데이트 알림 (12/4 보안 강화) · 매주 월요일 아침에 확인해 PR 로 알려 줘요
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Seoul

@@ -1,0 +1,57 @@
+# 리딩노트 · DB 매일 백업 (12/4 보안 강화)
+# Supabase 무료 플랜은 자동 백업이 없어서, 매일 새벽 04:20(한국 시각)에 전체를 덤프해 '암호를 건 파일'로 7일 보관해요.
+# 저장소가 공개라서 백업 파일은 꼭 암호화해요 (암호 없이는 아무도 못 열어요). 복구 방법: docs/security/03_백업_복구.md
+#
+# 필요한 비밀값 (Settings → Secrets and variables → Actions → Secrets)
+#   SUPABASE_DB_URL   Supabase → Project Settings → Database → Connection string → "Session pooler" 주소 (비밀번호 포함)
+#   BACKUP_PASSPHRASE 백업 파일 암호 (길게 · 따로 안전한 곳에 적어 두세요. 잃어버리면 백업을 못 열어요)
+# 둘 중 하나라도 없으면 백업을 건너뛰고 경고만 남겨요.
+name: db-backup
+on:
+  schedule:
+    - cron: "20 19 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: 비밀값 확인
+        id: chk
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
+            echo "::warning::SUPABASE_DB_URL 또는 BACKUP_PASSPHRASE 비밀값이 없어서 백업을 건너뛰어요"
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      - name: 덤프 + 암호화
+        if: steps.chk.outputs.ok == '1'
+        run: |
+          set -euo pipefail
+          d=$(TZ=Asia/Seoul date +%Y-%m-%d)
+          mkdir -p out
+          # 서버와 같은 PostgreSQL 17 도구로 떠요. 역할(roles)은 Supabase 기본이라 빼고, 데이터·구조만.
+          docker run --rm -e PGCONNECT_TIMEOUT=20 postgres:17 pg_dump "$DB_URL" \
+            --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --schema=storage \
+            > "out/ln-$d.dump"
+          test -s "out/ln-$d.dump"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 \
+            -o "out/ln-$d.dump.gpg" "out/ln-$d.dump"
+          rm -f "out/ln-$d.dump"
+          ls -la out
+      - name: 7일 보관
+        if: steps.chk.outputs.ok == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup
+          path: out/*.gpg
+          retention-days: 7
+          if-no-files-found: error
