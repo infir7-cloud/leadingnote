@@ -156,8 +156,9 @@ async function claude(prompt) {
   if (!E.ANTHROPIC_API_KEY) return null;
   const j = await req("https://api.anthropic.com/v1/messages", {
     method: "POST", timeout: 90000, headers: { "Content-Type": "application/json", "x-api-key": E.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1200, system: RULES + "\n출력은 JSON 하나만.", messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 4000, system: RULES + "\n출력은 JSON 하나만.", messages: [{ role: "user", content: prompt }] }),
   });
+  if (j?.stop_reason === "max_tokens") throw new Error("답이 길이 한도에서 잘렸어요");
   return json((j?.content || []).filter((c) => c.type === "text").map((c) => c.text).join(""));
 }
 // Gemini 정리 → Claude 다듬기. 하나만 있으면 그것만, 둘 다 실패하면 null.
@@ -327,12 +328,18 @@ async function keyDisclosures(from, to, n = 6) {
   for (const { x, s } of ranked) { if (seen.has(x.stock_code)) continue; seen.add(x.stock_code); out.push({ ...x, what: s.what }); if (out.length >= n) break; }
   return out;
 }
-// 방송 편성 (운영실에 등록된 방송만, 하루치)
+// 방송 편성 (운영실에 등록된 방송만, 하루치) · 방송마다 한 줄, 본방송(first) 시각을 우선 · 이름은 운영실 방송 이름
 async function lineup(day) {
-  const [sched, progs] = await Promise.all([db.get(`bc_sched?day=eq.${day}&select=at,title,program_id&order=at.asc`).catch(() => []), db.get("bc_programs?select=id,name").catch(() => [])]);
-  const names = progs.map((p) => p.name).filter(Boolean), ids = new Set(progs.map((p) => p.id));
-  return sched.filter((r) => (r.program_id && ids.has(r.program_id)) || names.some((nm) => String(r.title || "").includes(nm)))
-    .map((r) => ({ t: String(r.at).slice(11, 16), name: cut(r.title, 30) }));
+  const [sched, progs] = await Promise.all([db.get(`bc_sched?day=eq.${day}&select=at,title,program_id,first,live&order=at.asc`).catch(() => []), db.get("bc_programs?select=id,name").catch(() => [])]);
+  const byId = Object.fromEntries(progs.map((p) => [p.id, p.name]));
+  const pick = {};
+  for (const r of sched) {
+    const id = (r.program_id && byId[r.program_id] && r.program_id) || progs.find((p) => p.name && String(r.title || "").includes(p.name))?.id;
+    if (!id) continue;
+    if (!pick[id] || (r.first && !pick[id].first)) pick[id] = r;
+  }
+  return Object.entries(pick).sort((a, b) => String(a[1].at).localeCompare(String(b[1].at)))
+    .map(([id, r]) => ({ t: String(r.at).slice(11, 16), name: cut(byId[id] + (r.live ? " (생방송)" : r.first ? "" : " (재방송)"), 30) }));
 }
 const NEWNIC = `말투는 뉴닉처럼: 친구에게 설명하듯 가볍고 또렷하게, 존댓말(~해요). 제목은 궁금증을 끄는 질문이나 한 줄 요약. 어려운 말은 쉽게 풀기. 짧은 문장.
 수치(주가·등락률)는 쓰지 않는다. 자료에 있는 사실만, 모르면 쓰지 않는다. 공시는 '회사가 이렇게 알렸다'까지만 쓰고 앞으로 어떻게 될지는 쓰지 않는다.`;
