@@ -5,7 +5,7 @@
    - 서버에는 필요한 만큼만 물어요: 처음엔 글·검토 대기 2번, 금지어·설정은 그 탭을 열 때. 누른 결과는 화면에서 바로 고쳐요.
    서버 함수: ops_note_* (sql/06_노트.sql) · ops.html이 '노트' 메뉴를 처음 열 때 이 파일을 불러요 */
 (function(){
-  var CN = { why: '왜 올랐게?', theme: '오늘의 테마', week: '이번 주 일정' };
+  var CN = { why: '왜 올랐게?', theme: '오늘의 테마', week: '이번 주 일정', morning: '조간', evening: '석간' };
   var V = { tab: 'post', posts: null, held: null, words: null, cfg: null, week: null, hol: null, bans: null, open: null, newp: null, cms: {}, err: null };
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function kt(iso){ var d = new Date(iso); if (isNaN(d)) return '—'; var k = new Date(d.getTime() + 9 * 3600e3); return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + ('0' + k.getUTCHours()).slice(-2) + ':' + ('0' + k.getUTCMinutes()).slice(-2); }
@@ -34,7 +34,7 @@
     if (!document.getElementById('ops-note-css')) { var st = document.createElement('style'); st.id = 'ops-note-css'; st.textContent = CSS; document.head.appendChild(st); }
     if (!V.posts && !V.err) { m.innerHTML = '<h2>노트</h2><div class="card empty">불러오는 중이에요…</div>'; load(C).then(function(){ window.vNote(m, C); }); return; }
     var h = '<h2>노트 <span class="cnt">' + (V.held && V.held.length ? '검토 대기 ' + V.held.length : '') + '</span></h2>' +
-      '<p class="lead">AI가 정해진 시간에 미리 만든 글이에요 (왜 올랐게? 월요일 08:00 · 정답 16:40 / 오늘의 테마 평일 16:00 / 이번 주 일정 월 07:30). 먼저 "초안"으로 저장돼요. 확인하고 "게시하기"를 눌러야 회원에게 보여요. 게시된 뒤에도 고칠 수 있어요.</p>';
+      '<p class="lead">AI가 정해진 시간에 만들어 바로 올려요 (조간 평일 07:30 · 왜 올랐게? 월요일 08:00, 정답 16:40 · 오늘의 테마 평일 16:00 · 석간 평일 17:30 · 이번 주 일정 월 07:30). 금지 표현이 걸렸거나 자료가 비면 "초안"으로 남아요. 그 글만 확인하고 고쳐서 "게시하기"를 누르세요. 올라간 글도 고칠 수 있고 "게시 취소"로 내릴 수 있어요.</p>';
     if (V.err) h += '<div class="msg bad">' + esc(V.err) + ' · sql/06_노트.sql 을 실행했는지 확인해 주세요.</div>';
     h += '<div class="chips nchips">' + [['post', '글'], ['held', '검토 대기' + (V.held && V.held.length ? ' ' + V.held.length : '')], ['words', '금지어'], ['cfg', '설정']].map(function(t){
       return '<button class="chip' + (V.tab === t[0] ? ' on' : '') + '" data-nt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
@@ -58,6 +58,7 @@
       var detail = p.corner === 'why' ? '<div class="kv"><span><b>종목</b>' + esc(b.name || '—') + ' ' + esc(b.code || '') + ' ' + (b.pct != null ? (b.pct > 0 ? '+' : '') + b.pct + '%' : '') + '</span><span><b>정답 공개</b>' + kt(p.reveal_at) + '</span><span><b>정답 댓글</b>' + (p.n_answer || 0) + '개</span></div>' +
           '<div class="quote">정답: ' + esc(p.answer || '(없음)') + '</div><div class="src">판정 낱말: ' + esc((p.answer_keys || []).join(', ') || '—') + ' · 근거: ' + ((p.answer_src || []).map(function(s){ return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.label) + ' ↗</a>'; }).join(' ') || '—') + '</div>'
         : p.corner === 'theme' ? '<div class="quote">' + esc((b.lines || []).join(' / ')) + '</div>' + (p.result_line ? '<div class="src">결과 한 줄: ' + esc(p.result_line) + '</div>' : '')
+        : (p.corner === 'morning' || p.corner === 'evening') ? '<div class="quote">' + esc(b.hook || '') + '</div><div class="src">' + esc((b.items || []).map(function(i){ return i.head; }).join(' / ') || '공시 항목 없음') + ' · 방송 ' + ((b.lineup || []).length) + '개</div>'
         : '<div class="quote">' + esc((b.items || []).map(function(i){ return i.d + ' ' + i.what + (i.res ? ' → ' + i.res : ''); }).join(' / ')) + '</div>';
       return '<div class="card"><div class="ev"><div class="top"><b>' + esc(CN[p.corner]) + ' · ' + esc(p.post_day) + '</b><span class="tag" style="' + st[1] + '">' + st[0] + '</span>' + (p.made_by === 'op' ? '<span class="tag">직접 씀</span>' : '<span class="tag">AI</span>') + (p.n_held ? '<span class="tag" style="color:var(--warn)">검토 대기 ' + p.n_held + '</span>' : '') + '</div>' +
         '<div style="font-weight:700;margin:4px 0">' + esc(p.title) + '</div>' + (p.question ? '<div class="src">질문: ' + esc(p.question) + '</div>' : '') + detail + warn +
@@ -84,6 +85,7 @@
       area('근거 링크 (한 줄에 하나: 이름 | https://주소)', 'answer_src', (p.answer_src || []).map(function(s){ return s.label + ' | ' + s.url; }).join('\n'), 2) +
       fld('정답 판정 낱말 (쉼표로 · 댓글에 이 낱말이 있으면 정답 후보)', 'answer_keys', (p.answer_keys || []).join(', '));
     if (c === 'theme') f += fld('테마 이름', 'b_name', b.name) + area('오른 배경 3줄 (한 줄에 하나)', 'b_lines', (b.lines || []).join('\n'), 3) + fld('결과 한 줄 (다음 날 붙어요)', 'result_line', p.result_line);
+    if (c === 'morning' || c === 'evening') f += area('한 줄 요약', 'b_hook', b.hook, 2) + '<p class="hint">공시 항목·방송 편성은 여기서 고치지 않아요. 바꾸려면 \'게시 취소\' 후 Actions에서 note-gen을 force로 다시 돌리세요.</p>';
     if (c === 'week') f += area('일정 (한 줄에 하나: 날짜 | 내용 | 결과는 지난 뒤에)', 'b_items', (b.items || []).map(function(i){ return [i.d, i.what, i.res || ''].join(' | '); }).join('\n'), 5);
     return f + '<div class="acts"><button class="btn p" data-nsave="' + (p.id || 'new') + '">저장</button></div></div>';
   }
@@ -105,6 +107,7 @@
       p.answer_keys = (g('answer_keys') || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
     }
     if (c === 'theme') { p.body = Object.assign({}, base.body || {}, { name: g('b_name'), lines: (g('b_lines') || '').split('\n').map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 3) }); p.result_line = g('result_line') || null; }
+    if (c === 'morning' || c === 'evening') p.body = Object.assign({}, base.body || {}, { hook: g('b_hook') || '' });
     if (c === 'week') p.body = { items: (g('b_items') || '').split('\n').map(function(l){ var a = l.split('|').map(function(s){ return s.trim(); }); return a[0] && a[1] ? { d: a[0], what: a[1], res: a[2] || '' } : null; }).filter(Boolean) };
     return p;
   }

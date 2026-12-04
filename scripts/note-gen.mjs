@@ -3,16 +3,19 @@
 //   node scripts/note-gen.mjs theme   평일 15:45 · 오늘의 테마 (게시 16:00) + 지난 테마 결과 한 줄 채우기
 //   node scripts/note-gen.mjs week    월   07:10 · 이번 주 일정 (게시 07:30, 운영실에 적은 자료로만)
 //   node scripts/note-gen.mjs judge   평일 16:42 · 정답 공개된 글에서 정답 댓글 표시
+//   node scripts/note-gen.mjs morning 평일 07:05 · 조간 (게시 07:30) — 오늘 방송 편성 + 어제 낮 이후 주요 공시
+//   node scripts/note-gen.mjs evening 평일 17:05 · 석간 (게시 17:30) — 오늘 주요 공시 + 오늘 방송 + 내일 방송
 //
 // 흐름: 자료(KRX·DART·뉴스) → Gemini가 사실만 JSON으로 정리 → Claude가 쉬운 말로 다듬기 → 규칙 점검
-//       점검에 걸리거나 AI가 실패하면 '초안'으로만 저장해요 (회원에게 안 보여요, 운영실에서 고쳐서 게시).
+//       점검(금지 표현 등)에 걸리거나 AI가 실패하면 '초안'으로만 저장해요 (회원에게 안 보여요, 운영실에서 고쳐서 게시).
+//       점검을 통과한 글은 바로 게시 예약(scheduled)이에요. 자동 게시를 끄려면 변수 NOTE_AUTOPUBLISH=0 (전부 초안).
 // 같은 날 같은 코너 글이 이미 있으면 아무것도 안 해요 (다시 돌려도 안전). FORCE=1 이면 AI 글만 새로 써요.
 //
 // 비밀값 (GitHub → Settings → Secrets and variables → Actions → Secrets):
 //   SUPABASE_SERVICE_KEY (필수) · KRX_AUTH_KEY · DART_KEY · GEMINI_API_KEY · ANTHROPIC_API_KEY · NAVER_ID · NAVER_SECRET
 // 휴장일: 운영실 '노트 → 설정 → 휴장일'에 적은 날은 why·theme·week를 건너뛰어요.
 // DART 회사 고유번호 표(CORPCODE.xml)는 워크플로가 일주일에 한 번 받아 캐시해 둬요 (DART_CORP 경로). 없으면 하루치 목록을 훑어요.
-// 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL(최소 거래대금, 원 · 기본 50억) · NOTE_AUTOPUBLISH(1이면 점검 통과한 글을 바로 게시 예약 · 기본은 늘 초안)
+// 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL(최소 거래대금, 원 · 기본 50억) · NOTE_AUTOPUBLISH(0이면 자동 게시를 끄고 전부 초안 · 기본은 점검 통과한 글 바로 게시)
 
 const SB = "https://khbgiybvzagvbilbqnsn.supabase.co";
 const E = process.env;
@@ -21,12 +24,13 @@ const FORCE = E.FORCE === "1";
 const GEMINI_MODEL = E.GEMINI_MODEL || "gemini-3.5-flash-lite";   // 자료 정리만 해서 가장 싼 축으로
 const CLAUDE_MODEL = E.CLAUDE_MODEL || "claude-sonnet-5-5";
 const MIN_TRDVAL = Number(E.NOTE_MIN_TRDVAL || 5e9);
-// 기본은 모든 AI 글을 '초안'으로만 저장해요 (운영실 노트 탭에서 확인 후 '게시하기'). 자동 게시를 켜려면 변수 NOTE_AUTOPUBLISH=1
-const AUTO = E.NOTE_AUTOPUBLISH === "1";
+// 기본은 자동 게시: 규칙 점검을 통과한 글은 바로 게시 예약이에요. (금지 표현이 걸렸거나 AI·자료가 비면 '초안'으로 남아요.)
+// 전부 초안으로 받아 보고 싶으면 변수 NOTE_AUTOPUBLISH=0
+const AUTO = E.NOTE_AUTOPUBLISH !== "0";
 
 const log = (...a) => console.log("[note]", ...a);
 const die = (m) => { console.error("[note] " + m); process.exit(1); };
-if (!["why", "theme", "week", "judge"].includes(MODE)) die("코너를 적어 주세요: why | theme | week | judge");
+if (!["why", "theme", "week", "judge", "morning", "evening"].includes(MODE)) die("코너를 적어 주세요: why | theme | week | judge | morning | evening");
 if (!E.SUPABASE_SERVICE_KEY) die("SUPABASE_SERVICE_KEY 비밀값이 없어요");
 
 // ── 날짜 (모두 한국 시각)
@@ -304,6 +308,64 @@ async function week() {
   await save(row);
 }
 
+
+// ═════ 조간 · 석간 (뉴닉 말투 · 방송 편성표 + DART 공시만 써요. 시세·등락률·남의 신문 내용은 쓰지 않아요)
+const KEY_DISC = [
+  [/단일판매|공급계약/, 9, "큰 계약을 맺었다고 알린 공시"], [/유상증자/, 9, "돈을 마련하려고 새 주식을 찍는다는 공시"], [/무상증자/, 8, "주주에게 새 주식을 공짜로 나눠 준다는 공시"],
+  [/자기주식(취득|처분)|자사주/, 8, "회사가 자기 주식을 사거나 판다는 공시"], [/영업\(잠정\)실적|매출액또는손익구조/, 8, "성적표(실적)를 먼저 알린 공시"], [/합병|분할|영업양수|영업양도/, 8, "회사를 합치거나 나눈다는 공시"],
+  [/전환사채|신주인수권부사채|교환사채/, 7, "나중에 주식으로 바꿀 수 있는 빚(사채)을 낸다는 공시"], [/감자/, 7, "주식 수를 줄인다는 공시"], [/현금.{0,3}배당|배당결정/, 7, "배당(이익 나눔)을 정했다는 공시"],
+  [/최대주주/, 7, "대주주가 바뀐다는 공시"], [/상장폐지|관리종목|거래정지|불성실공시/, 9, "거래에 영향을 줄 수 있는 경고성 공시"], [/횡령|배임|소송/, 8, "문제가 생겼다고 알린 공시"],
+  [/타법인주식및출자증권(취득|처분)|유형자산(취득|처분)/, 6, "다른 회사 지분이나 큰 자산을 사고판다는 공시"],
+];
+const discScore = (n) => { for (const [re, sc, what] of KEY_DISC) if (re.test(n)) return { sc, what }; return null; };
+const discUrl = (x) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${x.rcept_no}`;
+// 기간 안의 주요 공시: 상장사만, 같은 회사는 하나만, 중요도 순 (최대 n개)
+async function keyDisclosures(from, to, n = 6) {
+  const rows = await db.get(`disclosures?rcept_dt=gte.${from}&rcept_dt=lte.${to}&stock_code=not.is.null&select=rcept_no,stock_code,corp_name,report_nm,market,rcept_dt&order=rcept_no.desc&limit=2000`).catch(() => []);
+  const seen = new Set(), out = [];
+  const ranked = rows.map((x) => ({ x, s: discScore(x.report_nm || "") })).filter((r) => r.s && r.x.stock_code).sort((a, b) => b.s.sc - a.s.sc);
+  for (const { x, s } of ranked) { if (seen.has(x.stock_code)) continue; seen.add(x.stock_code); out.push({ ...x, what: s.what }); if (out.length >= n) break; }
+  return out;
+}
+// 방송 편성 (운영실에 등록된 방송만, 하루치)
+async function lineup(day) {
+  const [sched, progs] = await Promise.all([db.get(`bc_sched?day=eq.${day}&select=at,title,program_id&order=at.asc`).catch(() => []), db.get("bc_programs?select=id,name").catch(() => [])]);
+  const names = progs.map((p) => p.name).filter(Boolean), ids = new Set(progs.map((p) => p.id));
+  return sched.filter((r) => (r.program_id && ids.has(r.program_id)) || names.some((nm) => String(r.title || "").includes(nm)))
+    .map((r) => ({ t: String(r.at).slice(11, 16), name: cut(r.title, 30) }));
+}
+const NEWNIC = `말투는 뉴닉처럼: 친구에게 설명하듯 가볍고 또렷하게, 존댓말(~해요). 제목은 궁금증을 끄는 질문이나 한 줄 요약. 어려운 말은 쉽게 풀기. 짧은 문장.
+수치(주가·등락률)는 쓰지 않는다. 자료에 있는 사실만, 모르면 쓰지 않는다. 공시는 '회사가 이렇게 알렸다'까지만 쓰고 앞으로 어떻게 될지는 쓰지 않는다.`;
+
+async function paper(kind) {
+  const morning = kind === "morning";
+  // 조간: 직전 영업일 오후~오늘 아침 공시 / 석간: 오늘 공시
+  let from = TODAY, to = TODAY;
+  if (morning) { const prev = await prevTradeDay(TODAY); from = prev || addDays(TODAY, -1); to = TODAY; }
+  const disc = await keyDisclosures(from, to, morning ? 5 : 6);
+  const today = await lineup(TODAY);
+  const next = morning ? [] : await lineup(addDays(TODAY, 1));
+  const eps = morning ? [] : await db.get(`bc_episodes?air_date=eq.${TODAY}&canceled=is.false&select=program_id,experts`).catch(() => []);
+  if (!disc.length && !today.length) return log(`${morning ? "조간" : "석간"}에 쓸 자료(공시·방송 편성)가 없어요 · 저장하지 않아요`);
+  const L = (a) => a.map((r) => `${r.t} ${r.name}`).join(" / ") || "(없음)";
+  const facts = (morning ? `오늘 ${md(TODAY)} 방송 편성: ${L(today)}\n` : `오늘 ${md(TODAY)} 방송 편성: ${L(today)}\n내일 방송 편성: ${L(next)}\n오늘 방송 출연: ${eps.map((e) => (e.experts || []).map((x) => x.name).join("·")).filter(Boolean).join(" / ") || "(없음)"}\n`) +
+    "주요 공시:\n" + (disc.length ? disc.map((d, i) => `[${i + 1}] ${d.corp_name} · ${d.report_nm.trim()} · 뜻: ${d.what} · 접수일 ${d.rcept_dt}`).join("\n") : "(없음)");
+  const shape = `{"title":"제목 30자 안쪽","hook":"한 줄 요약 80자 안쪽","items":[{"n":공시 번호,"head":"소제목 30자 안쪽","easy":"쉽게 말하면 2문장 90자 안쪽","more":"더 알아보기 1문장 70자 안쪽"}],"question":"댓글 유도 질문 40자 안쪽"}`;
+  const w = await write(`${NEWNIC}\n리딩노트 '${morning ? "조간 (아침에 읽는 오늘 챙길 것)" : "석간 (장 마감 뒤 읽는 오늘 하루 정리)"}'을 쓴다. 공시마다 한 항목. 방송 편성은 글에 따로 붙으니 items에 넣지 않는다.`, facts, shape);
+  const o = w.out || {};
+  const items = (Array.isArray(o.items) ? o.items : []).map((it) => ({ it, d: disc[(+it.n || 0) - 1] })).filter((r) => r.d)
+    .map(({ it, d }) => ({ head: cut(it.head || d.corp_name, 40), easy: cut(it.easy, 140), more: cut(it.more, 100), corp: d.corp_name, code: d.stock_code, src: { label: cut(`DART · ${d.report_nm.trim()}`, 60), url: discUrl(d) } }));
+  const row = {
+    corner: kind, post_day: TODAY, publish_at: at(TODAY, morning ? "07:30" : "17:30"), reveal_at: null, made_by: "ai",
+    title: cut(o.title || (morning ? `조간 ${md(TODAY)} · 오늘 챙길 것` : `석간 ${md(TODAY)} · 오늘 하루 정리`), 60),
+    question: cut(o.question || (morning ? "오늘 가장 눈에 띄는 소식은 뭐예요?" : "오늘 하루, 어떤 소식이 가장 궁금하셨어요?"), 120),
+    body: { hook: cut(o.hook, 120), lineup: today, next, items, basis: morning ? `${md(from)}~${md(to)} DART 공시 · 방송 편성표 기준` : `${md(TODAY)} DART 공시 · 방송 편성표 기준` },
+  };
+  Object.assign(row, meta(w, [...check(row), ...(items.length || today.length ? [] : ["내용이 비었어요"]), ...(disc.length && !items.length ? ["공시 항목이 비었어요"] : [])]));
+  await save(row);
+}
+const morning = () => paper("morning"), evening = () => paper("evening");
+
 // ═════ 정답 댓글 표시
 async function judge() { log("정답 댓글 표시", await db.rpc("note_bot_judge", {}), "개"); }
 
@@ -313,11 +375,11 @@ async function holidays() {
   return HOLS;
 }
 async function holiday() {
-  if (MODE !== "why" && MODE !== "theme") return false;   // 일정 글은 월요일이 쉬어도 올려요
+  if (!["why", "theme", "morning", "evening"].includes(MODE)) return false;   // 일정 글은 월요일이 쉬어도 올려요
   if ((await holidays()).includes(TODAY)) { log(`${TODAY}은 운영실에 적은 휴장일이라 건너뛰어요`); return true; }
   return false;
 }
 
 try {
-  if (!(await holiday())) await ({ why, theme, week, judge })[MODE]();
+  if (!(await holiday())) await ({ why, theme, week, judge, morning, evening })[MODE]();
 } catch (e) { die(e.message); }

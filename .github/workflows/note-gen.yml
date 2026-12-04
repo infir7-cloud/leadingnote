@@ -1,10 +1,11 @@
 # 리딩노트 · 노트 글 작성기 (AI 초안)
 # 정해진 시간에 scripts/note-gen.mjs 를 돌려 운영실 '노트' 탭에 AI 글을 '초안'으로 넣어요.
-# 회원에게는 운영실에서 '게시하기'를 눌러야 보여요 (자동 게시는 변수 NOTE_AUTOPUBLISH=1 일 때만).
+# 규칙 점검을 통과한 글은 바로 게시 예약이에요 (금지 표현이 걸린 글만 초안). 전부 초안으로 받으려면 변수 NOTE_AUTOPUBLISH=0.
 # Actions 탭 → note-gen → Run workflow 로 코너를 골라 바로 돌릴 수도 있어요 (force: 안 고친 AI 글만 새로 써요).
 #
 # 시각 (한국 시각 → cron은 UTC라 9시간 빼요. 월요일 아침은 UTC 일요일)
 #   월 07:10 이번 주 일정 · 월 07:40 왜 올랐게? (08:20 한 번 더) · 평일 15:45 오늘의 테마 · 평일 16:42 정답 댓글 표시
+#   평일 07:05 조간 · 평일 17:05 석간
 #
 # 비밀값 (Settings → Secrets and variables → Actions → Secrets)
 #   SUPABASE_SERVICE_KEY(필수) · GEMINI_API_KEY · ANTHROPIC_API_KEY · KRX_AUTH_KEY(왜 올랐게?) · DART_KEY · NAVER_ID · NAVER_SECRET
@@ -17,13 +18,15 @@ on:
     - cron: "20 23 * * 0"
     - cron: "45 6 * * 1-5"
     - cron: "42 7 * * 1-5"
+    - cron: "5 22 * * 0-4"
+    - cron: "5 8 * * 1-5"
   workflow_dispatch:
     inputs:
       corner:
-        description: "코너 (why 왜 올랐게? · theme 오늘의 테마 · week 이번 주 일정 · judge 정답 댓글 표시)"
+        description: "코너 (why 왜 올랐게? · theme 오늘의 테마 · week 이번 주 일정 · judge 정답 댓글 표시 · morning 조간 · evening 석간)"
         type: choice
         required: true
-        options: [why, theme, week, judge]
+        options: [why, theme, week, judge, morning, evening]
       force:
         description: "오늘 글이 이미 있어도 운영자가 안 고친 AI 글은 새로 쓰기"
         type: boolean
@@ -68,6 +71,8 @@ jobs:
               "40 22 * * 0"|"20 23 * * 0") c=why ;;
               "45 6 * * 1-5") c=theme ;;
               "42 7 * * 1-5") c=judge ;;
+              "5 22 * * 0-4") c=morning ;;
+              "5 8 * * 1-5") c=evening ;;
               *) echo "모르는 예약이에요: $SCHEDULE"; exit 1 ;;
             esac
           fi
