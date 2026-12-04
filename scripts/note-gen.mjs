@@ -156,7 +156,7 @@ async function claude(prompt) {
   if (!E.ANTHROPIC_API_KEY) return null;
   const j = await req("https://api.anthropic.com/v1/messages", {
     method: "POST", timeout: 90000, headers: { "Content-Type": "application/json", "x-api-key": E.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1200, temperature: 0.3, system: RULES + "\n출력은 JSON 하나만.", messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1200, system: RULES + "\n출력은 JSON 하나만.", messages: [{ role: "user", content: prompt }] }),
   });
   return json((j?.content || []).filter((c) => c.type === "text").map((c) => c.text).join(""));
 }
