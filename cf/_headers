@@ -1,11 +1,19 @@
 # Cloudflare Pages 응답 헤더 (빌드 때 dist/_headers 로 복사돼요)
 # 같은 헤더가 두 규칙에 걸리면 값이 쉼표로 이어 붙어요. 그래서 Cache-Control 은 겹치지 않게,
 # 다른 값을 줄 때는 '! Cache-Control' 로 앞 규칙 값을 떼고 다시 적어요. 순서도 넓은 규칙 → 좁은 규칙.
+# 보안 헤더 (12/4 보안 강화)
+# - X-Frame-Options 는 DENY 가 아니라 SAMEORIGIN 이에요. 앱 셸(app/index.html)이 노트·놀이터 화면을 같은 주소 안의 iframe 으로 띄워서, DENY 면 화면이 안 나와요.
+#   대신 CSP frame-ancestors 'self' 로 '다른 사이트가 우리 화면을 감싸는 것(클릭재킹)'을 막아요.
+# - CSP 는 광고(구글 애드센스)·TradingView 위젯이 쓰는 주소가 수시로 바뀌어서 '스크립트 출처 목록'은 강제하지 않아요(깨지면 광고가 안 나와요).
+#   강제하는 것: 다른 사이트에서 감싸기 금지, 플러그인(object) 금지, base 태그 바꿔치기 금지, 폼은 우리 주소로만, http 요청은 https 로 올리기.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
 
 # 화면(html): 짧게. (Cloudflare가 .html 을 뺀 주소로 보낼 때는 기본값 'max-age=0, must-revalidate'가 붙어 역시 짧아요)
 # 1분 동안은 저장본을 쓰고, 그 뒤에는 바뀌었는지 서버에 물어봐요(안 바뀌었으면 다시 받지 않아요).

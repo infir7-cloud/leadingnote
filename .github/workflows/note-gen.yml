@@ -8,7 +8,7 @@
 #   평일 07:05 조간 · 평일 17:05 석간
 #
 # 비밀값 (Settings → Secrets and variables → Actions → Secrets)
-#   SUPABASE_SERVICE_KEY(필수) · GEMINI_API_KEY · ANTHROPIC_API_KEY · KRX_AUTH_KEY(왜 올랐게?) · DART_KEY · NAVER_ID · NAVER_SECRET
+#   SUPABASE_SERVICE_KEY(필수) · GEMINI_API_KEY · ANTHROPIC_API_KEY · KRX_AUTH_KEY(왜 올랐게?) · DART_KEY
 # 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL · NOTE_AUTOPUBLISH
 name: note-gen
 on:
@@ -46,18 +46,16 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       KRX_AUTH_KEY: ${{ secrets.KRX_AUTH_KEY }}
       DART_KEY: ${{ secrets.DART_KEY }}
-      NAVER_ID: ${{ secrets.NAVER_ID }}
-      NAVER_SECRET: ${{ secrets.NAVER_SECRET }}
       GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
       CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
       NOTE_MIN_TRDVAL: ${{ vars.NOTE_MIN_TRDVAL }}
       NOTE_AUTOPUBLISH: ${{ vars.NOTE_AUTOPUBLISH }}
       DART_CORP: ${{ github.workspace }}/.cache/CORPCODE.xml
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: 코너 고르기
         id: pick
         env:

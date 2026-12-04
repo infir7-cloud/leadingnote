@@ -9,7 +9,9 @@
   "devDependencies": {
     "acorn": "8.14.0",
     "html-minifier-terser": "7.2.0",
-    "terser": "5.36.0"
+    "terser": "5.51.4"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

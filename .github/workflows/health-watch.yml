@@ -1,0 +1,38 @@
+# 리딩노트 · 이상 징후 확인 (12/4 보안 강화)
+# 한 시간마다 사이트·서버(Supabase)가 정상인지, 평일 조간·석간이 제때 올라왔는지 봐요.
+# 문제가 있으면 이 작업이 '실패'로 끝나고, GitHub가 저장소 주인에게 메일을 보내요 (GitHub → Settings → Notifications → Actions 에서 켜져 있어야 해요).
+name: health-watch
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 확인
+        env:
+          SB: https://khbgiybvzagvbilbqnsn.supabase.co
+          KEY: sb_publishable_IHaBbRAESCgOJLi8jLPkVQ_X1AsUONe
+        run: |
+          set -u
+          fail=0
+          for u in https://leadingnote.co.kr/ https://leadingnote.co.kr/app/ https://leadingnote.co.kr/app/note.html; do
+            c=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$u")
+            echo "$u → $c"; [ "$c" = "200" ] || { echo "::error::$u 응답 $c"; fail=1; }
+          done
+          # 서버(Supabase) 응답 · 공개 함수 하나를 불러 봐요
+          c=$(curl -s -o /tmp/n.json -w "%{http_code}" --max-time 20 -X POST "$SB/rest/v1/rpc/note_list" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"p_corner":null,"p_limit":10}')
+          echo "Supabase note_list → $c"; [ "$c" = "200" ] || { echo "::error::Supabase 응답 $c"; fail=1; }
+          # 평일 조간(08:00 뒤)·석간(18:00 뒤)이 오늘 날짜로 있는지
+          d=$(TZ=Asia/Seoul date +%Y-%m-%d); h=$(TZ=Asia/Seoul date +%H); w=$(TZ=Asia/Seoul date +%u)
+          if [ "$c" = "200" ] && [ "$w" -le 5 ]; then
+            has() { python3 -c "import json,sys;d=json.load(open('/tmp/n.json'));print(any(p.get('corner')==sys.argv[1] and str(p.get('day') or p.get('post_day') or p.get('publish_at',''))[:10]==sys.argv[2] for p in d))" "$1" "$d"; }
+            if [ "$h" -ge 8 ] && [ "$(has morning)" != "True" ]; then echo "::warning::오늘 조간이 아직 없어요 (휴장일이면 정상)"; fi
+            if [ "$h" -ge 18 ] && [ "$(has evening)" != "True" ]; then echo "::warning::오늘 석간이 아직 없어요 (휴장일이면 정상)"; fi
+          fi
+          exit $fail

@@ -1,18 +1,19 @@
 // 리딩노트 · 노트 글 작성기 (GitHub Actions가 정해진 시간에 실행해요)
 //   node scripts/note-gen.mjs why     월 07:40 · 바로 전 거래일에 가장 많이 오른 종목 (게시 08:00 · 정답 16:40)
-//   node scripts/note-gen.mjs theme   평일 15:45 · 오늘의 테마 (게시 16:00) + 지난 테마 결과 한 줄 채우기
+//   node scripts/note-gen.mjs theme   평일 15:45 · 오늘의 테마 (게시 16:00, 최근 7일 방송 종목·방송 속 이유로) + 지난 테마 결과 한 줄 채우기
 //   node scripts/note-gen.mjs week    월   07:10 · 이번 주 일정 (게시 07:30, 운영실에 적은 자료로만)
 //   node scripts/note-gen.mjs judge   평일 16:42 · 정답 공개된 글에서 정답 댓글 표시
 //   node scripts/note-gen.mjs morning 평일 07:05 · 조간 (게시 07:30) — 오늘 방송 편성 + 어제 낮 이후 주요 공시
 //   node scripts/note-gen.mjs evening 평일 17:05 · 석간 (게시 17:30) — 오늘 주요 공시 + 오늘 방송 + 내일 방송
 //
-// 흐름: 자료(KRX·DART·뉴스) → Gemini가 사실만 JSON으로 정리 → Claude가 쉬운 말로 다듬기 → 규칙 점검
+// 흐름: 자료(KRX·DART·방송 기록) → Gemini가 사실만 JSON으로 정리 → Claude가 쉬운 말로 다듬기 → 규칙 점검
 //       점검(금지 표현 등)에 걸리거나 AI가 실패하면 '초안'으로만 저장해요 (회원에게 안 보여요, 운영실에서 고쳐서 게시).
 //       점검을 통과한 글은 바로 게시 예약(scheduled)이에요. 자동 게시를 끄려면 변수 NOTE_AUTOPUBLISH=0 (전부 초안).
 // 같은 날 같은 코너 글이 이미 있으면 아무것도 안 해요 (다시 돌려도 안전). FORCE=1 이면 AI 글만 새로 써요.
 //
 // 비밀값 (GitHub → Settings → Secrets and variables → Actions → Secrets):
-//   SUPABASE_SERVICE_KEY (필수) · KRX_AUTH_KEY · DART_KEY · GEMINI_API_KEY · ANTHROPIC_API_KEY · NAVER_ID · NAVER_SECRET
+//   SUPABASE_SERVICE_KEY (필수) · KRX_AUTH_KEY · DART_KEY · GEMINI_API_KEY · ANTHROPIC_API_KEY
+// 뉴스(네이버 검색 API)는 쓰지 않아요 (약관상 AI 활용·광고 화면 노출 제한 · 12/4)
 // 휴장일: 운영실 '노트 → 설정 → 휴장일'에 적은 날은 why·theme·week를 건너뛰어요.
 // DART 회사 고유번호 표(CORPCODE.xml)는 워크플로가 일주일에 한 번 받아 캐시해 둬요 (DART_CORP 경로). 없으면 하루치 목록을 훑어요.
 // 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL(최소 거래대금, 원 · 기본 50억) · NOTE_AUTOPUBLISH(0이면 자동 게시를 끄고 전부 초안 · 기본은 점검 통과한 글 바로 게시)
@@ -129,14 +130,6 @@ async function dart(code, from, to) {
   }
   return out.slice(0, 5);
 }
-// ── 네이버 뉴스 (제목만 · 선택)
-async function news(q, n = 8) {
-  if (!E.NAVER_ID || !E.NAVER_SECRET) return [];
-  const j = await req(`https://openapi.naver.com/v1/search/news.json?query=${encodeURIComponent(q)}&display=${n}&sort=date`, { headers: { "X-Naver-Client-Id": E.NAVER_ID, "X-Naver-Client-Secret": E.NAVER_SECRET } }).catch(() => null);
-  const clean = (s) => String(s || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;|&gt;|&#39;|&apos;/g, "");
-  return ((j && j.items) || []).map((x) => ({ title: clean(x.title), url: x.originallink || x.link, label: "뉴스 · " + clean(x.title).slice(0, 30), at: x.pubDate })).filter((x) => /^https:\/\//.test(x.url));
-}
-
 // ── AI
 const RULES = `규칙: 투자 권유 금지. 사라·팔아라·보유하라, 목표가·적정 주가, 앞으로 오를지 내릴지 전망은 절대 쓰지 않는다.
 자료에 없는 사실은 만들지 않는다. 50~80대 어르신이 읽는다: 짧고 쉬운 말, 한자어·영어 약어는 풀어 쓴다. 존댓말(~해요)로 쓴다.`;
@@ -226,13 +219,13 @@ async function why() {
   const when = day === addDays(TODAY, -1) ? "어제" : day === addDays(TODAY, -3) && dw === "금" ? "지난 금요일" : `${md(day)}(${dw})`;
   if (!top) return log("조건에 맞는 종목이 없어요");
   log(`${when}(${day}) 1위: ${top.name} ${top.pct}%`);
-  const src = [...await dart(top.code, addDays(day, -1), day), ...(await news(top.name + " 주가", 10)).filter((n) => !n.at || Date.parse(n.at) > Date.parse(day) - 3 * 864e5).slice(0, 6)];
+  const src = await dart(top.code, addDays(day, -1), day);
   const facts = `종목: ${top.name} (${top.code}, ${top.mk}) · ${day} 종가 ${top.close.toLocaleString("ko-KR")}원 · 등락률 +${top.pct}%\n` +
-    (src.length ? src.map((s, i) => `[${i + 1}] ${s.title} (${s.url})`).join("\n") : "(공시·뉴스 없음)");
+    (src.length ? src.map((s, i) => `[${i + 1}] ${s.title} (${s.url})`).join("\n") : "(공시 없음)");
   const w = src.length ? await write(
     `'${top.name}'이(가) ${md(day)}(${dw})에 왜 올랐는지 정답을 쓴다. 아침에 퀴즈로 내고 오후에 정답을 공개한다. 제목에서 그날은 '${when}'이라고 부른다 ('어제'라고 단정하지 않는다). 질문에 정답 공개 시각은 쓰지 않는다.`, facts,
     `{"title":"제목 20자 안쪽, 이유는 숨김","question":"댓글 유도 질문 40자 안쪽","answer":"오른 까닭 2~3문장, 자료 번호의 사실만","keys":["정답 판정 낱말 2~4개, 짧은 명사"],"src":[자료 번호들]}`)
-    : { out: null, warn: ["공시·뉴스를 찾지 못했어요 · 정답을 직접 적어 주세요"], by: [] };
+    : { out: null, warn: ["그날 공시를 찾지 못했어요 · 정답을 직접 적어 주세요"], by: [] };
   const o = w.out || {};
   const used = (Array.isArray(o.src) ? o.src : []).map((n) => src[n - 1]).filter(Boolean);
   const row = {
@@ -251,23 +244,33 @@ async function why() {
 // ═════ 오늘의 테마 (+ 지난 테마 결과 한 줄은 데이터로 계산)
 async function theme() {
   await themeResults();
-  const heads = await news("특징주 테마", 30);
-  if (!heads.length) return log("뉴스 자료가 없어요 (NAVER_ID·NAVER_SECRET 확인) · 오늘 테마는 운영실에서 직접 써 주세요");
-  const today = heads.filter((n) => !n.at || ymd(kst(new Date(n.at))) === TODAY);
-  const facts = (today.length ? today : heads).slice(0, 25).map((n, i) => `[${i + 1}] ${n.title}`).join("\n");
-  const w = await write(`오늘(${md(TODAY)}) 장에서 가장 많이 언급된 테마 하나를 고르고, 왜 주목받았는지 배경을 3줄로 쓴다. 종목 이름은 자료에 나온 것만.`, facts,
-    `{"name":"테마 이름 12자 안쪽","title":"제목 30자 안쪽","lines":["배경 1줄 60자 안쪽","2줄","3줄"],"stocks":["자료에 나온 관련 종목명 최대 5개"],"question":"댓글 유도 질문 40자 안쪽"}`);
+  // 최근 7일 방송(운영실에 등록된 회차)에서 공개된 종목과 방송 속 이유(quote)만 써요. 뉴스는 쓰지 않아요.
+  const [eps, progs] = await Promise.all([
+    db.get(`bc_episodes?air_date=gte.${addDays(TODAY, -6)}&air_date=lte.${TODAY}&canceled=is.false&select=air_date,program_id,picks&order=air_date.desc`),
+    db.get("bc_programs?select=id,name"),
+  ]);
+  const pname = Object.fromEntries(progs.map((p) => [p.id, p.name]));
+  const picks = [];
+  for (const e of eps) for (const k of e.picks || []) {
+    if (!k || k.revealed !== true || k.kind === "secret" || !/^[0-9A-Z]{6}$/.test(k.stock_code || "") || !k.stock_name) continue;
+    picks.push({ day: e.air_date, prog: pname[e.program_id] || e.program_id, who: k.expert_name || "", code: k.stock_code, name: k.stock_name, why: String(k.quote || "").trim() });
+  }
+  const withWhy = picks.filter((k) => k.why);
+  if (withWhy.length < 3) return log(`최근 7일 방송 종목 중 이유가 적힌 것이 ${withWhy.length}개라 테마를 고르지 않아요 · 운영실에서 직접 써 주세요`);
+  const list = withWhy.slice(0, 40);
+  const facts = list.map((k, i) => `[${i + 1}] ${md(k.day)} ${k.prog} · ${k.who} · ${k.name} — 방송에서 말한 이유: ${k.why}`).join("\n");
+  const w = await write(`최근 일주일 SBS Biz 증권 방송에서 전문가들이 꺼낸 종목들이다. 여러 종목이 함께 묶이는 공통 테마 하나를 고르고, 방송에서 말한 이유만으로 배경을 3줄로 쓴다. 테마는 2개 이상 종목이 묶여야 한다. 전문가 이름은 쓰지 않는다.`, facts,
+    `{"name":"테마 이름 12자 안쪽","title":"제목 30자 안쪽","lines":["배경 1줄 60자 안쪽","2줄","3줄"],"picks":[이 테마에 묶인 자료 번호 2~5개],"question":"댓글 유도 질문 40자 안쪽"}`);
   const o = w.out || {};
-  // 관련 종목 이름 → 코드 (가장 최근 거래일 목록에서 정확히 같은 이름만)
-  const list = await krxDay((await lastTradeDay(addDays(TODAY, 1))) || TODAY);
-  const stocks = (Array.isArray(o.stocks) ? o.stocks : []).map((n) => list.find((s) => s.name === String(n).trim())).filter(Boolean).slice(0, 5).map(({ code, name }) => ({ code, name }));
+  const seen = new Set();
+  const stocks = (Array.isArray(o.picks) ? o.picks : []).map((n) => list[(+n || 0) - 1]).filter((k) => k && !seen.has(k.code) && seen.add(k.code)).slice(0, 5).map(({ code, name }) => ({ code, name }));
   const row = {
     corner: "theme", post_day: TODAY, publish_at: at(TODAY, "16:00"), reveal_at: null, made_by: "ai",
     title: cut(o.title || `오늘의 테마 · ${o.name || ""}`, 60),
     question: cut(o.question || "이 테마, 어떻게 보셨어요?", 120),
-    body: { name: cut(o.name, 30), lines: (Array.isArray(o.lines) ? o.lines : []).map((l) => cut(l, 90)).slice(0, 3), stocks },
+    body: { name: cut(o.name, 30), lines: (Array.isArray(o.lines) ? o.lines : []).map((l) => cut(l, 90)).slice(0, 3), stocks, basis: `최근 7일(${md(addDays(TODAY, -6))}~${md(TODAY)}) SBS Biz 방송에서 소개된 종목 기준` },
   };
-  Object.assign(row, meta(w, [...check(row), ...(row.body.lines.length === 3 ? [] : ["배경이 3줄이 아니에요"])]));
+  Object.assign(row, meta(w, [...check(row), ...(row.body.lines.length === 3 ? [] : ["배경이 3줄이 아니에요"]), ...(stocks.length >= 2 ? [] : ["묶인 종목이 2개가 안 돼요"])]));
   await save(row);
 }
 async function themeResults() {

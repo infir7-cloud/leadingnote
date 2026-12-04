@@ -1,7 +1,53 @@
+# 리딩노트 robots.txt
+# 원칙: 검색엔진(네이버 Yeti·구글·다음·빙)은 공개 화면을 수집해 검색에 노출
+#       AI 학습용 크롤러·데이터 수집 봇은 전체 차단
+#       운영실 주소는 여기 적지 않아요 (robots.txt 는 누구나 봐서 주소를 알려 주는 꼴이 돼요). 운영실은 응답 헤더 noindex 로 막아요.
+# 참고: 요청서 원안의 /expert/ · /program/ · /search · /mypage · /login 주소는 지금 사이트에 없어요(화면이 /app/ 안의 한 페이지 앱이라서요).
+#       전문가·방송 소개 페이지를 따로 만들면 그 주소를 'AI 검색 봇' 칸의 Allow 에 더해요.
+
+# ---------- AI 학습·데이터셋 수집 봇: 전체 차단 ----------
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: GoogleOther
+User-agent: Google-CloudVertexBot
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: meta-externalagent
+User-agent: cohere-ai
+User-agent: cohere-training-data-crawler
+User-agent: Diffbot
+User-agent: Omgilibot
+User-agent: Timpibot
+User-agent: ImagesiftBot
+Disallow: /
+
+# ---------- SEO 분석·백링크 수집 봇: 전체 차단 (트래픽만 먹고 유입 없음) ----------
+User-agent: AhrefsBot
+User-agent: SemrushBot
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: PetalBot
+Disallow: /
+
+# ---------- AI 검색 봇: 공개 소개 화면만 허용 (출처로 노출) ----------
+User-agent: OAI-SearchBot
+User-agent: Claude-SearchBot
+User-agent: PerplexityBot
+Allow: /$
+Allow: /app/$
+Allow: /app/note.html
+Allow: /app/terms.html
+Allow: /app/privacy.html
+Disallow: /
+
+# ---------- 검색엔진(Yeti·Googlebot·Daum·bingbot 등) 및 기타 ----------
 User-agent: *
-Allow: /
-Disallow: /ops.html
-Disallow: /app/ops.html
 Disallow: /l/
+Disallow: /*?*sort=
+Disallow: /*?*page=
+Allow: /
 
 Sitemap: https://leadingnote.co.kr/sitemap.xml

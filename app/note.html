@@ -239,6 +239,8 @@ function vPost(id){
     }
   } else if (p.corner === 'theme') {
     if (b.lines && b.lines.length) h += '<ol class="lines">' + b.lines.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>';
+    if (b.stocks && b.stocks.length) h += '<p class="src">관련 종목: ' + b.stocks.map(function(s){ return esc(s.name); }).join(' · ') + '</p>';
+    if (b.basis) h += '<p class="src">' + esc(b.basis) + '</p>';
     if (p.result_line) h += '<p class="result"><b>결과 한 줄</b><br>' + esc(p.result_line) + '</p>';
     if (p.question) h += '<p class="q">' + esc(p.question) + '</p>';
   } else if (p.corner === 'morning' || p.corner === 'evening') {

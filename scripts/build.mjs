@@ -16,14 +16,15 @@ import { firstScreen } from "./budget.mjs";
 const ROOT = process.cwd();
 const OUT = join(ROOT, "dist");
 // 배포하지 않는 것
-const SKIP = new Set([".git", ".github", "node_modules", "scripts", "dist", "cf", "package.json", "package-lock.json", ".gitignore", "README.md", "redirect-repo", "design"]); // design/ = UI 디자인 묶음 원본(배포 안 함)
+const SKIP = new Set([".git", ".github", "node_modules", "scripts", "dist", "cf", "package.json", "package-lock.json", ".gitignore", "README.md", "redirect-repo", "design", "docs"]); // design/ = UI 디자인 묶음 원본(배포 안 함)
 const SKIP_EXT = new Set([".map", ".md", ".sql", ".mjs"]);
 // 이미 압축된 외부 라이브러리는 그대로 복사해요
 const AS_IS = new Set(["supabase.js"]);
 // 시세 계약 전에는 한국거래소 종가 파일(tools-data.js)을 배포하지 않아요. 계약 뒤 Cloudflare 환경변수 LN_PX_DATA=1 로 켜요.
 const PX_DATA = process.env.LN_PX_DATA === "1";
 // 맨 바깥의 옛 앱 사본(지금은 app/ 아래가 진짜예요). 옛 주소로 오면 _redirects 가 app/ 으로 보내요.
-const LEGACY_ROOT = new Set(["ln.html", "tools.html", "tools-data.js", "ln-plus.js", "ln-theme.js", "ln-data.js"]);
+// ops.html: 예전 운영실 사본(2단계 인증 없음 · 12/4 배포 중단). 진짜 운영실은 app/ops.html 이에요.
+const LEGACY_ROOT = new Set(["ln.html", "tools.html", "tools-data.js", "ln-plus.js", "ln-theme.js", "ln-data.js", "ops.html"]);
 
 const TERSER = {
   compress: false,
