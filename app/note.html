@@ -26,6 +26,8 @@ a{color:inherit;text-decoration:none}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
 main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 .card{background:var(--surface);border-radius:20px;padding:20px;margin-bottom:12px}
+.v3-plan{padding:8px 16px}.v3-pr{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.v3-pr:last-of-type{border-bottom:0}.v3-pr .d{flex:none;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--accent-soft,var(--ln-tint));font-weight:800}.v3-pr.on .d{background:var(--accent);color:var(--on-accent)}.v3-pr .n{flex:1;display:flex;flex-direction:column}.v3-pr .go{font-size:24px;color:var(--ink3)}
+.v3-rules summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}.v3-rules summary::after{content:'펼치기';margin-left:auto;font-size:15px;color:var(--ink3)}.v3-rules[open] summary::after{content:'접기'}
 .sec{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin:22px 4px 10px}
 .sec h2{font-size:20px;font-weight:800}
 .sub{font-size:14.5px;color:var(--ink3)}
@@ -176,19 +178,32 @@ function loadList(){ return rpc('note_list', { p_corner: null, p_limit: 30 }).th
 function loadPost(id){ return rpc('note_get', { p_id: id }).then(function(d){ if (d) S.posts[id] = d; return d; }); }
 function latest(corner){ return (S.list || []).filter(function(p){ return p.corner === corner; })[0] || null; }
 
+// ── (12/4 UI v3 9-1) 맨 위 「이번 주 방송」 편성표 — 셸이 받아 둔 방송 편성(bc_feed)을 그대로 써요
+function weekPlan(){
+  var bc = null; try { bc = window.top.__lnHome && window.top.__lnHome.bc; } catch (e) {}
+  var ps = (bc && bc.programs || []).filter(function(p){ return p.weekday >= 1 && p.weekday <= 5 && (p.every_weeks || 1) === 1; }).sort(function(a, b){ return a.weekday - b.weekday; });
+  if (!ps.length) { if (!window.__wpTry || window.__wpTry < 3) { window.__wpTry = (window.__wpTry || 0) + 1; setTimeout(function(){ try { if (!location.hash || /^#?$/.test(location.hash)) draw(); } catch (e) {} }, 2500); } return ''; }
+  var WD = ['', '월', '화', '수', '목', '금'], now = new Date(Date.now() + 9 * 3600e3), today = now.getUTCDay();
+  function t12(s){ var m = String(s || '').match(/^(\d+):(\d+)/); if (!m) return ''; var hh = +m[1]; return (hh >= 18 ? '밤 ' : hh >= 12 ? '오후 ' : '오전 ') + (hh > 12 ? hh - 12 : hh) + ':' + m[2]; }
+  return '<div class="sec" style="margin-top:6px"><h2>이번 주 방송</h2><span class="sub">SBS Biz · 본방송</span></div><div class="card v3-plan">' +
+    ps.map(function(p){ var on = p.weekday === today; return '<button class="v3-pr' + (on ? ' on' : '') + '" data-v3bc="1"><span class="d">' + WD[p.weekday] + '</span><span class="n"><b>' + esc(p.name) + '</b><span class="sub">' + (on ? '오늘 ' : '') + t12(p.air_time) + '</span></span><span class="go">›</span></button>'; }).join('') +
+    '<p class="sub" style="margin:10px 2px 0">줄을 누르면 방송 종목으로 가요 · 편성은 바뀔 수 있어요</p></div>';
+}
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-v3bc]'); if (!b) return; e.preventDefault(); tell('go', 'ln', 'bc'); });
+
 // ── 화면: 홈
 function vHome(){
   if (!S.list) return skel(3);
-  var h = '<div class="sec" style="margin-top:6px"><h2>오늘의 노트</h2><span class="sub">댓글로 같이 생각해요</span></div>';
+  var h = weekPlan() + '<div class="sec" style="margin-top:6px"><h2>오늘의 노트</h2><span class="sub">댓글로 같이 생각해요</span></div>';
   if (S.err) h += '<div class="card empty">' + esc(S.err) + '<br><button class="btn s" data-a="retry" style="margin-top:12px">다시 불러오기</button></div>';
   ['why', 'theme', 'week'].forEach(function(k){
     var p = latest(k), c = CORNER[k];
-    if (!p) { h += '<div class="cn"><div class="kick">' + c.icon + ' ' + c.name + ' <span>· ' + c.when + '</span></div><p class="sub" style="margin-top:8px">다음 글을 준비하고 있어요.</p></div>'; return; }
+    if (!p) { h += '<div class="cn"><div class="kick">' + c.icon + ' ' + c.name + ' <span>· ' + c.when + '</span></div><p class="sub" style="margin-top:8px">' + esc(c.when) + '에 올라와요. 그동안 방송 종목을 먼저 보세요.</p><button class="btn s" data-v3bc="1" style="margin-top:10px">방송 종목 보기 ›</button></div>'; return; }
     var badge = k === 'why' ? (p.revealed ? '<span class="tag t-ok">정답 공개됨</span>' : '<span class="tag t-wait">정답은 ' + esc(timeK(p.reveal_at)) + ' 공개</span>') : '';
     h += '<button class="cn" data-go="p-' + p.id + '"><div class="kick">' + c.icon + ' ' + c.name + ' <span>· ' + dayK(p.publish_at) + ' ' + timeK(p.publish_at) + '</span></div>' +
       '<h3>' + esc(p.title) + '</h3><div class="meta">' + badge + (p.question ? '<span class="sub">' + esc(p.question) + '</span>' : '') + (p.people ? '<span class="sub">' + p.people + '명 참여</span>' : '') + '</div></button>';
   });
-  h += '<div class="card"><b>노트는 이렇게 운영해요</b><ul class="rules"><li>글은 정해진 시간에 올라와요.</li><li>댓글은 카카오로 가입한 분만 쓸 수 있어요. 읽기는 누구나 돼요.</li><li>링크·전화번호·종목 추천 글은 자동으로 가려지고, 운영자가 확인해요.</li></ul></div>';
+  h += '<details class="card v3-rules"><summary><b>노트는 이렇게 운영해요</b></summary><ul class="rules"><li>글은 정해진 시간에 올라와요.</li><li>댓글은 카카오로 가입한 분만 쓸 수 있어요. 읽기는 누구나 돼요.</li><li>링크·전화번호·종목 추천 글은 자동으로 가려지고, 운영자가 확인해요.</li></ul></details>';
   return h + '<p class="disc">' + DISC + '</p>';
 }
 
