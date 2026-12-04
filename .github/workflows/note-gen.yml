@@ -1,0 +1,95 @@
+# 리딩노트 · 노트 글 작성기 (AI 초안)
+# 정해진 시간에 scripts/note-gen.mjs 를 돌려 운영실 '노트' 탭에 AI 글을 '초안'으로 넣어요.
+# 회원에게는 운영실에서 '게시하기'를 눌러야 보여요 (자동 게시는 변수 NOTE_AUTOPUBLISH=1 일 때만).
+# Actions 탭 → note-gen → Run workflow 로 코너를 골라 바로 돌릴 수도 있어요 (force: 안 고친 AI 글만 새로 써요).
+#
+# 시각 (한국 시각 → cron은 UTC라 9시간 빼요. 월요일 아침은 UTC 일요일)
+#   월 07:10 이번 주 일정 · 월 07:40 왜 올랐게? (08:20 한 번 더) · 평일 15:45 오늘의 테마 · 평일 16:42 정답 댓글 표시
+#
+# 비밀값 (Settings → Secrets and variables → Actions → Secrets)
+#   SUPABASE_SERVICE_KEY(필수) · GEMINI_API_KEY · ANTHROPIC_API_KEY · KRX_AUTH_KEY(왜 올랐게?) · DART_KEY · NAVER_ID · NAVER_SECRET
+# 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL · NOTE_AUTOPUBLISH
+name: note-gen
+on:
+  schedule:
+    - cron: "10 22 * * 0"
+    - cron: "40 22 * * 0"
+    - cron: "20 23 * * 0"
+    - cron: "45 6 * * 1-5"
+    - cron: "42 7 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      corner:
+        description: "코너 (why 왜 올랐게? · theme 오늘의 테마 · week 이번 주 일정 · judge 정답 댓글 표시)"
+        type: choice
+        required: true
+        options: [why, theme, week, judge]
+      force:
+        description: "오늘 글이 이미 있어도 운영자가 안 고친 AI 글은 새로 쓰기"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: note-gen
+  cancel-in-progress: false
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      KRX_AUTH_KEY: ${{ secrets.KRX_AUTH_KEY }}
+      DART_KEY: ${{ secrets.DART_KEY }}
+      NAVER_ID: ${{ secrets.NAVER_ID }}
+      NAVER_SECRET: ${{ secrets.NAVER_SECRET }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+      NOTE_MIN_TRDVAL: ${{ vars.NOTE_MIN_TRDVAL }}
+      NOTE_AUTOPUBLISH: ${{ vars.NOTE_AUTOPUBLISH }}
+      DART_CORP: ${{ github.workspace }}/.cache/CORPCODE.xml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 코너 고르기
+        id: pick
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_CORNER: ${{ inputs.corner }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          if [ -n "$INPUT_CORNER" ]; then c="$INPUT_CORNER"; else
+            case "$SCHEDULE" in
+              "10 22 * * 0") c=week ;;
+              "40 22 * * 0"|"20 23 * * 0") c=why ;;
+              "45 6 * * 1-5") c=theme ;;
+              "42 7 * * 1-5") c=judge ;;
+              *) echo "모르는 예약이에요: $SCHEDULE"; exit 1 ;;
+            esac
+          fi
+          echo "corner=$c" >> "$GITHUB_OUTPUT"
+          echo "force=$([ "$INPUT_FORCE" = "true" ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          echo "wk=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # DART 회사 번호표는 일주일에 한 번만 받아 캐시해요 (왜 올랐게? 공시 찾기가 빨라져요)
+      - name: DART 번호표 캐시
+        id: corp
+        if: steps.pick.outputs.corner == 'why'
+        uses: actions/cache@v4
+        with:
+          path: .cache/CORPCODE.xml
+          key: dart-corp-${{ steps.pick.outputs.wk }}
+      - name: DART 번호표 받기
+        if: steps.pick.outputs.corner == 'why' && steps.corp.outputs.cache-hit != 'true' && env.DART_KEY != ''
+        continue-on-error: true
+        run: |
+          mkdir -p .cache
+          curl -fsSL "https://opendart.fss.or.kr/api/corpCode.xml?crtfc_key=$DART_KEY" -o "$RUNNER_TEMP/corp.zip"
+          unzip -p "$RUNNER_TEMP/corp.zip" CORPCODE.xml > .cache/CORPCODE.xml
+      - name: 글 만들기
+        env:
+          FORCE: ${{ steps.pick.outputs.force }}
+        run: node scripts/note-gen.mjs "${{ steps.pick.outputs.corner }}"
