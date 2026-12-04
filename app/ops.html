@@ -20,7 +20,15 @@ header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px 
 .logo small{font-weight:600;color:var(--sub);margin-left:6px}
 .me{margin-left:auto;color:var(--sub);font-size:14px;display:flex;gap:10px;align-items:center;min-width:0}
 .me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-nav{max-width:980px;margin:0 auto;padding:0 8px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#navw{position:relative;max-width:980px;margin:0 auto}
+nav{position:relative;padding:0 8px;display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;cursor:grab}
+nav.drag{cursor:grabbing;user-select:none}
+.nvb{position:absolute;top:0;bottom:3px;width:36px;border:0;padding:0;cursor:pointer;display:none;align-items:center;font-size:20px;font-weight:700;color:var(--acc);z-index:2}
+.nvb.l{left:0;justify-content:flex-start;padding-left:6px;background:linear-gradient(90deg,var(--card) 60%,transparent)}
+.nvb.r{right:0;justify-content:flex-end;padding-right:6px;background:linear-gradient(270deg,var(--card) 60%,transparent)}
+#navw.hl .nvb.l,#navw.hr .nvb.r{display:flex}
+nav button.priv:not(.on){color:#9a9eaa;font-weight:500}
+nav button.priv.pf{margin-left:12px;border-left:1px solid var(--line)}
 nav::-webkit-scrollbar{display:none}
 nav button{border:0;background:none;padding:10px 12px 12px;font-weight:600;color:var(--sub);border-bottom:3px solid transparent;white-space:nowrap;cursor:pointer}
 nav button.on{color:var(--ink);border-color:var(--acc)}
@@ -228,10 +236,38 @@ function start(){
 
 function shell(){
   $('#app').innerHTML='<header><div class="hd"><div class="logo">리딩노트 <small>운영실</small></div><div class="me"><span class="em">'+esc(S.me.email)+'</span><button class="btn s" id="out">로그아웃</button></div></div>'+
-  '<nav id="nav">'+[['review','검수 대기 (비공개중)'],['reports','기록 신고'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['experts','전문가'],['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['help','설명 문구'],['pub','공개 기록 (비공개중)'],['audit','고친 기록'],['op','전문가 의견 (비공개중)'],['note','노트'],['set','설정']].map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav></header>'+
+  '<div id="navw"><button type="button" class="nvb l" aria-label="메뉴 왼쪽으로">‹</button><nav id="nav">'+navOrder([['review','검수 대기 (비공개중)'],['reports','기록 신고'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['experts','전문가'],['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['help','설명 문구'],['pub','공개 기록 (비공개중)'],['audit','고친 기록'],['op','전문가 의견 (비공개중)'],['note','노트'],['set','설정']]).map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav><button type="button" class="nvb r" aria-label="메뉴 오른쪽으로">›</button></div></header>'+
   '<div class="wrap"><div id="cwarn" class="msg warn hide" style="margin-top:12px"></div><div id="dwarn" class="msg warn hide" style="margin-top:12px"></div><div id="flash" class="msg hide"></div><div id="main"><div class="empty">불러오는 중…</div></div></div>';
   $('#out').onclick=function(){sb.auth.signOut().then(function(){viewLogin()})};
   $$('#nav button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
+  initNav();
+}
+/* 상단 메뉴: 공개 중인 메뉴를 왼쪽, (비공개중) 메뉴를 오른쪽 끝으로 · 좌우 스크롤(화살표·휠·드래그·터치) */
+function navOrder(a){var o=[],p=[];a.forEach(function(t){(/비공개중/.test(t[1])?p:o).push(t)});return o.concat(p)}
+var NAVG=0;
+function initNav(){
+  var nav=$('#nav'),w=$('#navw');if(!nav||!w)return;
+  var prev=null;
+  $$('#nav button').forEach(function(b){var pv=/비공개중/.test(b.textContent);b.classList.toggle('priv',pv);b.classList.toggle('pf',pv&&!(prev&&prev.classList.contains('priv')));prev=b});
+  function upd(){var m=nav.scrollWidth-nav.clientWidth;w.classList.toggle('hl',nav.scrollLeft>2);w.classList.toggle('hr',nav.scrollLeft<m-2)}
+  nav.addEventListener('scroll',upd);
+  w.querySelector('.nvb.l').onclick=function(){nav.scrollBy({left:-Math.max(160,nav.clientWidth*.6),behavior:'smooth'})};
+  w.querySelector('.nvb.r').onclick=function(){nav.scrollBy({left:Math.max(160,nav.clientWidth*.6),behavior:'smooth'})};
+  nav.addEventListener('wheel',function(e){if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&nav.scrollWidth>nav.clientWidth){nav.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+  var down=false,moved=false,sx=0,sl=0;
+  nav.addEventListener('mousedown',function(e){if(e.button)return;down=true;moved=false;sx=e.clientX;sl=nav.scrollLeft});
+  nav.addEventListener('click',function(e){if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+  if(!NAVG){NAVG=1;
+    window.addEventListener('mousemove',function(e){if(!down)return;var n=$('#nav'),d=e.clientX-sx;if(Math.abs(d)>5){moved=true;n.classList.add('drag')}if(moved)n.scrollLeft=sl-d});
+    window.addEventListener('mouseup',function(){down=false;var n=$('#nav');if(n)n.classList.remove('drag')});
+  }
+  window.addEventListener('resize',upd);
+  upd();setTimeout(upd,300);
+}
+function navReveal(){
+  var nv=$('#nav'),ab=$('#nav button.on');if(!nv||!ab)return;
+  var l=ab.offsetLeft,r=l+ab.offsetWidth;
+  if(l<nv.scrollLeft+44||r>nv.scrollLeft+nv.clientWidth-44)nv.scrollTo({left:Math.max(0,l-(nv.clientWidth-ab.offsetWidth)/2),behavior:'smooth'});
 }
 function go(t){S.tab=t;try{history.replaceState(null,'','#'+t)}catch(e){}$('#flash').classList.add('hide');render()}
 
@@ -347,6 +383,7 @@ function evCard(e,opt){
 
 function render(){
   $$('#nav button').forEach(function(b){b.classList.toggle('on',b.dataset.t===S.tab)});
+  if(S._navTab!==S.tab){S._navTab=S.tab;navReveal()}
   var drafts=S.events.filter(function(e){return e.status==='draft'});
   var forMe=drafts.length;
   var bn=$('#rvn');bn.textContent=forMe;bn.classList.toggle('hide',!forMe);
