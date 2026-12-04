@@ -34,7 +34,7 @@
     if (!document.getElementById('ops-note-css')) { var st = document.createElement('style'); st.id = 'ops-note-css'; st.textContent = CSS; document.head.appendChild(st); }
     if (!V.posts && !V.err) { m.innerHTML = '<h2>노트</h2><div class="card empty">불러오는 중이에요…</div>'; load(C).then(function(){ window.vNote(m, C); }); return; }
     var h = '<h2>노트 <span class="cnt">' + (V.held && V.held.length ? '검토 대기 ' + V.held.length : '') + '</span></h2>' +
-      '<p class="lead">AI가 정해진 시간에 미리 만든 글이에요 (왜 올랐게? 평일 08:00 · 정답 16:40 / 오늘의 테마 평일 16:00 / 이번 주 일정 월 07:30). 게시된 뒤에도 고칠 수 있어요.</p>';
+      '<p class="lead">AI가 정해진 시간에 미리 만든 글이에요 (왜 올랐게? 월요일 08:00 · 정답 16:40 / 오늘의 테마 평일 16:00 / 이번 주 일정 월 07:30). 먼저 "초안"으로 저장돼요. 확인하고 "게시하기"를 눌러야 회원에게 보여요. 게시된 뒤에도 고칠 수 있어요.</p>';
     if (V.err) h += '<div class="msg bad">' + esc(V.err) + ' · sql/06_노트.sql 을 실행했는지 확인해 주세요.</div>';
     h += '<div class="chips nchips">' + [['post', '글'], ['held', '검토 대기' + (V.held && V.held.length ? ' ' + V.held.length : '')], ['words', '금지어'], ['cfg', '설정']].map(function(t){
       return '<button class="chip' + (V.tab === t[0] ? ' on' : '') + '" data-nt="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';

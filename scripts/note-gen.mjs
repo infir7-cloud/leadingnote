@@ -1,5 +1,5 @@
 // 리딩노트 · 노트 글 작성기 (GitHub Actions가 정해진 시간에 실행해요)
-//   node scripts/note-gen.mjs why     평일 07:40 · 어제 가장 많이 오른 종목 (게시 08:00 · 정답 16:40)
+//   node scripts/note-gen.mjs why     월 07:40 · 바로 전 거래일에 가장 많이 오른 종목 (게시 08:00 · 정답 16:40)
 //   node scripts/note-gen.mjs theme   평일 15:45 · 오늘의 테마 (게시 16:00) + 지난 테마 결과 한 줄 채우기
 //   node scripts/note-gen.mjs week    월   07:10 · 이번 주 일정 (게시 07:30, 운영실에 적은 자료로만)
 //   node scripts/note-gen.mjs judge   평일 16:42 · 정답 공개된 글에서 정답 댓글 표시
@@ -12,7 +12,7 @@
 //   SUPABASE_SERVICE_KEY (필수) · KRX_AUTH_KEY · DART_KEY · GEMINI_API_KEY · ANTHROPIC_API_KEY · NAVER_ID · NAVER_SECRET
 // 휴장일: 운영실 '노트 → 설정 → 휴장일'에 적은 날은 why·theme·week를 건너뛰어요.
 // DART 회사 고유번호 표(CORPCODE.xml)는 워크플로가 일주일에 한 번 받아 캐시해 둬요 (DART_CORP 경로). 없으면 하루치 목록을 훑어요.
-// 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL(최소 거래대금, 원 · 기본 50억)
+// 변수 (Variables, 선택): GEMINI_MODEL · CLAUDE_MODEL · NOTE_MIN_TRDVAL(최소 거래대금, 원 · 기본 50억) · NOTE_AUTOPUBLISH(1이면 점검 통과한 글을 바로 게시 예약 · 기본은 늘 초안)
 
 const SB = "https://khbgiybvzagvbilbqnsn.supabase.co";
 const E = process.env;
@@ -21,6 +21,8 @@ const FORCE = E.FORCE === "1";
 const GEMINI_MODEL = E.GEMINI_MODEL || "gemini-3.5-flash-lite";   // 자료 정리만 해서 가장 싼 축으로
 const CLAUDE_MODEL = E.CLAUDE_MODEL || "claude-sonnet-5-5";
 const MIN_TRDVAL = Number(E.NOTE_MIN_TRDVAL || 5e9);
+// 기본은 모든 AI 글을 '초안'으로만 저장해요 (운영실 노트 탭에서 확인 후 '게시하기'). 자동 게시를 켜려면 변수 NOTE_AUTOPUBLISH=1
+const AUTO = E.NOTE_AUTOPUBLISH === "1";
 
 const log = (...a) => console.log("[note]", ...a);
 const die = (m) => { console.error("[note] " + m); process.exit(1); };
@@ -188,7 +190,7 @@ async function save(row) {
 const meta = (w, extra = []) => {
   const warn = [...w.warn, ...extra];
   // AI 하나가 실패해도 다른 하나가 썼으면 게시해요. 결과가 없거나 규칙·내용 점검(extra)에 걸리면 초안.
-  return { ai: { models: w.by, gemini: GEMINI_MODEL, claude: CLAUDE_MODEL, warn, at: new Date().toISOString() }, status: !w.out || extra.length ? "draft" : "scheduled" };
+  return { ai: { models: w.by, gemini: GEMINI_MODEL, claude: CLAUDE_MODEL, warn, at: new Date().toISOString() }, status: !w.out || extra.length || !AUTO ? "draft" : "scheduled" };
 };
 
 // ═════ 왜 올랐게?
@@ -298,7 +300,7 @@ async function week() {
   };
   // 일정 자료는 운영자가 쓴 것이라 AI가 실패해도 그대로 게시해요. 자료가 오래됐거나 금지 표현만 초안으로.
   const warn = [...check(row), ...(stale ? ["일정 자료가 지난주 것 같아요"] : [])];
-  Object.assign(row, { ai: { models: w.by, warn, at: new Date().toISOString() }, status: warn.length ? "draft" : "scheduled" });
+  Object.assign(row, { ai: { models: w.by, warn, at: new Date().toISOString() }, status: warn.length || !AUTO ? "draft" : "scheduled" });
   await save(row);
 }
 
