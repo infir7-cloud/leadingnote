@@ -190,7 +190,7 @@
         return '<section class="hx-sec" style="--tc:' + n[1] + '"><h2 class="hx-sh"><span class="d" aria-hidden="true"></span>' + n[0] + (id === cur ? '<em>지금 보는 곳</em>' : '') + '</h2><div class="hx-grid">' +
           n[2].map(function(r){ return '<button type="button" class="hx-it" data-hx="go" data-app="' + id + '" data-r="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></section>';
       }).join('') +
-      '<div class="hx-join"><b>무료 가입하고 알림 받기</b><span>관심 전문가의 새 추천을 휴대폰으로 알려드려요</span><button type="button" data-hx="go" data-app="ln" data-r="more">카카오로 3초 만에 시작</button></div>' +
+      '<div class="hx-join"><b>무료 가입하고 알림 받기</b><span>관심 전문가의 새 기록을 휴대폰으로 알려드려요</span><button type="button" data-hx="go" data-app="ln" data-r="more">카카오로 3초 만에 시작</button></div>' +
       '<div class="hx-foot"><button type="button" data-hx="tut">사용법 다시 보기</button><button type="button" data-hx="go" data-app="ln" data-r="install">앱 설치하기</button><button type="button" data-hx="go" data-app="ln" data-r="more">서비스 안내</button></div>' +
       '</div>';
     document.body.appendChild(dr); document.body.style.overflow = 'hidden';
@@ -214,7 +214,7 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5C4 5.1 5.1 4 6.5 4h11C18.9 4 20 5.1 20 6.5v7c0 1.4-1.1 2.5-2.5 2.5H10l-4.5 4v-4h0C4.7 16 4 15.3 4 14.5z"/></svg>'
   };
   var GOALS = [
-    ['ln', 'experts', IC.star, '전문가 추천 보기', '방송·유튜브 전문가가 고른 종목'],
+    ['ln', 'experts', IC.star, '전문가 기록 보기', '방송·유튜브 전문가가 고른 종목'],
     ['tools', 'search', IC.search, '내 종목 찾아보기', '가격과 흐름을 쉬운 말로 알려드려요'],
     ['ln', 'academy', IC.book, '주식 처음 배우기', '7일 첫걸음, 하루 5분'],
     ['cm', 'home', IC.chat, '다른 분들 생각 듣기', '이번 주 토론에 한 표 남기기']
@@ -368,7 +368,7 @@
         var g = d.createElement('div'); g.className = 'gx ux-greet';
         var hg = lead.querySelector('.hgreet') || lead.querySelector('.hg-k');
         if (hg) g.appendChild(hg);
-        if (lead.querySelector('.hw-card')) { var p = d.createElement('p'); p.className = 'ux-free'; p.textContent = '방송·유튜브 전문가 추천을 쉽게 모아 보는 무료 서비스예요.'; g.appendChild(p); }
+        if (lead.querySelector('.hw-card')) { var p = d.createElement('p'); p.className = 'ux-free'; p.textContent = '방송·유튜브 전문가 기록을 쉽게 모아 보는 무료 서비스예요.'; g.appendChild(p); }
         home.insertBefore(g, home.firstChild);
         home.insertBefore(hero, lead);
       }
@@ -376,7 +376,7 @@
         eachText(s, function(n){ n.nodeValue = n.nodeValue.replace(/([^명\s])이 가지고 있어요/g, '$1 님이 가지고 있어요').replace('오를 것 ', '오를 거라 본 분 '); });
       });
     }
-    var jt = d.querySelector('.joinbar .jt'); if (jt && !jt.__ux) { jt.__ux = true; jt.innerHTML = '<b>무료 가입</b>하고<br>새 추천 알림 받기'; }
+    var jt = d.querySelector('.joinbar .jt'); if (jt && !jt.__ux) { jt.__ux = true; jt.innerHTML = '<b>무료 가입</b>하고<br>새 기록 알림 받기'; }
     Array.prototype.forEach.call(d.querySelectorAll('.lrow'), function(r){
       var h = r.querySelector('.lhead'); r.classList.toggle('ux-open', !!h && h.getAttribute('aria-expanded') === 'true');
     });
