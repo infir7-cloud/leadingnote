@@ -24,7 +24,7 @@ button,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
-main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
+main{max-width:480px;margin:0 auto;padding:12px 14px 40px;min-height:100vh;box-sizing:border-box;background:var(--bg)}@media (min-width:520px){main{box-shadow:0 0 0 1px var(--line)}}html[data-wide] main{max-width:840px}
 .card{background:var(--surface);border-radius:20px;padding:20px;margin-bottom:12px}
 .v3-plan{padding:8px 16px}.v3-pr{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.v3-pr:last-of-type{border-bottom:0}.v3-pr .d{flex:none;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--accent-soft,var(--ln-tint));font-weight:800}.v3-pr.on .d{background:var(--accent);color:var(--on-accent)}.v3-pr .n{flex:1;display:flex;flex-direction:column}.v3-pr .go{font-size:24px;color:var(--ink3)}
 .v3-rules summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}.v3-rules summary::after{content:'펼치기';margin-left:auto;font-size:15px;color:var(--ink3)}.v3-rules[open] summary::after{content:'접기'}
@@ -98,7 +98,7 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 .nt-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:84px;padding:16px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .nt-tile b{font-size:17px;font-weight:800;letter-spacing:-.02em}.nt-tile span{font-size:14px;color:var(--ink2);text-wrap:pretty}
 .nt-fun .nt-tile{min-height:60px;justify-content:center}
-@media(min-width:680px){.nt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+html.cw-680 .nt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .disc{margin:18px 8px 4px;font-size:13px;line-height:1.6;color:var(--ink3);text-align:center}
 .past a{display:flex;align-items:center;gap:10px;min-height:60px;padding:12px 0;border-bottom:1px solid var(--line)}
 .past a:last-child{border:0}.past span{flex:1;min-width:0}.past b{display:block}
@@ -115,7 +115,7 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 </style>
 </head>
 <body>
-<main id="v" aria-live="polite"></main>
+<main id="v" class="app" aria-live="polite"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
 (function(){
@@ -374,7 +374,7 @@ function ask(t, s, ok, fn){ sheet('<h3>' + esc(t) + '</h3><p>' + esc(s) + '</p><
 // ── 셸이 부르는 곳
 function siteCfg(){ try { return JSON.parse(localStorage.getItem('site.v1')) || {}; } catch (e) { return {}; } }
 window.__site = {
-  apply: function(c){ document.documentElement.setAttribute('data-theme', c && c.theme === 'dark' ? 'dark' : 'light'); },
+  apply: function(c){ document.documentElement.setAttribute('data-theme', c && c.theme === 'dark' ? 'dark' : 'light'); document.documentElement.toggleAttribute('data-wide', !!(c && c.wide)); },   /* (12/10) 다른 탭과 같은 기둥 폭: 태블릿 480px · PC 840px */
   go: function(r){ go(r || 'home', { quiet: true }); }
 };
 window.__site.apply(siteCfg());
