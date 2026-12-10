@@ -1,7 +1,7 @@
 /* 리딩노트 · 실데이터 연결 (리딩 모음)
    index.html(맨 바깥 셸) <head>에 <script src="live-data.js?v=2"></script> 한 줄만 넣으면 동작해요.
-   - 예시 전문가·예시 기록·예시 대화·예시 투표를 모두 끄고, 운영실(ops.html)에서 검수를 거쳐 공개된 기록만 보여줘요.
-   - 기록마다 출처(채널·원문 주소)와 '늦은 입력'·'정정됨' 표시를 붙여요.
+   - 예시 전문가·예시 추천·예시 대화·예시 투표를 모두 끄고, 운영실(ops.html)에서 검수를 거쳐 공개된 기록만 보여줘요.
+   - 추천마다 출처(채널·원문 주소)와 '늦은 입력'·'정정됨' 표시를 붙여요.
    - 시세 이용계약 전(운영실 설정 '시세 표시' 꺼짐)에는 가격 숫자·수익률을 보여주지 않고 네이버 증권 바로가기만 둬요.
    - 카카오 로그인(진짜 회원), 관심 전문가·관심종목 서버 저장, 종목 이야기방 서버 저장·실시간을 붙여요.
    - 리딩 모음 안의 예전 관리자 화면 대신 운영실(ops.html)을 새 창으로 열어요. */
@@ -60,9 +60,7 @@
         var real = L.user && !L.user.is_anonymous;
         // 셸(index.html)이 미리 요청해 둔 공개 기록이 있으면 그걸 써요. 실패했거나 회원 로그인 상태면 예전처럼 요청해요
         var pre = null; try { pre = window.__lnPre || topWin().__lnPre || null; } catch (e) {}
-        // (12/9 ⑦0) 노출 단계를 서버가 판단하는 rec_feed2 를 먼저 써요. 옛 서버(함수 없음)면 rec_feed 그대로
-        var tk = null; try { tk = (new URL(topWin().location.href)).searchParams.get('t') || ((document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/) || [])[1] ? decodeURIComponent(document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/)[1]) : null); } catch (e) {}
-        var feedP = function(){ return q(sb.rpc('rec_feed2', { p_t: tk })).then(function(r){ return r && !r.error && r.data ? r : q(sb.rpc('rec_feed')); }); };
+        var feedP = function(){ return q(sb.rpc('rec_feed')); };
         var talkP = function(){ return q(sb.from('ln_talk').select('id,stock_id,user_id,nickname,body,created_at').order('created_at', { ascending: false }).limit(1000)); };
         return Promise.all([
           (pre && !real) ? q(pre.feed).then(function(r){ return r.error || !r.data ? feedP() : r; }) : feedP(),
@@ -71,7 +69,7 @@
           real ? q(sb.from('user_watch').select('stock_code')) : Promise.resolve({ data: null })
         ]);
       }).then(function(rs){
-        if (rs[0].error) { L.err = rs[0].error.message; return fail('방송 기록을 불러오지 못했어요'); }
+        if (rs[0].error) { L.err = rs[0].error.message; return fail('추천 기록을 불러오지 못했어요'); }
         L.feed = rs[0].data; L.talk = rs[1].data || [];
         L.follows = rs[2].data ? rs[2].data.map(function(r){ return r.expert_id; }) : null;
         L.watch = rs[3].data ? rs[3].data.map(function(r){ return r.stock_code; }) : null;
@@ -92,7 +90,7 @@
   function onTalk(r){ if (L.talk.some(function(m){ return m.id === r.id; })) return; L.talk.unshift(r); rerender(); }
   var CSS = [
     'html.ln-wait body{visibility:hidden}',
-    'html.ln-wait::after{content:"방송 기록을 불러오는 중이에요";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 18px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#6b7280}',
+    'html.ln-wait::after{content:"추천 기록을 불러오는 중이에요";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 18px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#6b7280}',
     'html.ln-nopx .lprice,html.ln-nopx .hsearch,html.ln-nopx .sprice>.chg{display:none!important}',
     'html.ln-nopx .lhead{grid-template-columns:1fr auto!important}',
     '.ln-src{white-space:nowrap}',
@@ -116,7 +114,7 @@
     d.__lnw = true;
     var s = d.createElement('style'); s.id = 'ln-live-css'; s.textContent = CSS; d.documentElement.appendChild(s);
     d.documentElement.classList.add('ln-wait');
-    setTimeout(function(){ if (d.documentElement.classList.contains('ln-wait') && !L.ready) { L.err = L.err || 'timeout'; fail('방송 기록을 불러오는 데 시간이 오래 걸려요'); } }, 10000);
+    setTimeout(function(){ if (d.documentElement.classList.contains('ln-wait') && !L.ready) { L.err = L.err || 'timeout'; fail('추천 기록을 불러오는 데 시간이 오래 걸려요'); } }, 10000);
   }
 
   function build(F){
@@ -139,7 +137,7 @@
       ['buy', 'target', 'stop', 'sell'].forEach(function(k){ if (e[k] != null) ev[k] = e[k]; });
       if (e.text) ev.text = e.text;
       if (e.t === 'news') { ev.title = e.title || e.text || '관련 소식'; ev.press = e.ch || ''; }
-      if (e.t === 'watch' && !ev.text) ev.text = '구매 의견이 나오면 알려드릴게요';
+      if (e.t === 'watch' && !ev.text) ev.text = '구매 추천이 나오면 알려드릴게요';
       Lx.events.push(ev);
     });
     return { on: on, ST: ST, EX: EX, LD: LD };
@@ -207,7 +205,7 @@
     LN.slot('timeline.src', function(e){ return w.__lnSrc(e); }, { id: 'live.src' });
     LN.slot('timeline.news', function(e){ return w.__lnNews(e); }, { id: 'live.news' });
     LN.slot('summary.holdHead', function(a){ return a.unreal == null ? '<span class="rl">가지고 있는 중</span><span class="big">' + w.won(a.cur.buy) + '에 구매</span>' : null; }, { id: 'live.holdHead' });
-    LN.slot('summary.holdLine', function(a){ return a.unreal == null ? '<span class="rline">' + w.fmtDate(a.startAt) + ' 기록 · ' + w.__lnNaver(a.L.stock) + '</span>' : '<span class="rline">' + w.won(a.cur.buy) + '에 구매 · 지금 ' + w.won(a.stock.price) + w.__lnPxNote() + '</span>'; }, { id: 'live.holdLine' });
+    LN.slot('summary.holdLine', function(a){ return a.unreal == null ? '<span class="rline">' + w.fmtDate(a.startAt) + ' 추천 · ' + w.__lnNaver(a.L.stock) + '</span>' : '<span class="rline">' + w.won(a.cur.buy) + '에 구매 · 지금 ' + w.won(a.stock.price) + w.__lnPxNote() + '</span>'; }, { id: 'live.holdLine' });
     LN.slot('stock.holdText', function(a){ return a.unreal == null ? '가지고 있는 중 · 구매 ' + w.won(a.cur.buy) : null; }, { id: 'live.holdText' });
     LN.slot('stock.price', function(id, st){ return st.price == null ? w.__lnNaver(id) : '<b>' + w.won(st.price) + '</b>' + w.chgHTML(st) + w.__lnPxDay(); }, { id: 'live.price' });
     LN.slot('stock.poll', function(){ return ''; }, { id: 'live.noPoll' });       // '다른 투자자들의 생각'(예시 투표)은 빼요
@@ -380,7 +378,7 @@
       var fresh = L.user.created_at && (Date.now() - new Date(L.user.created_at).getTime() < 5 * 60e3);
       if (pend || fresh) { S.pending = pend; w.completeJoin(P.member); }
     }
-    log('연결 완료 · 전문가 ' + B.EX.length + '명 · 기록 ' + B.LD.length + '건 · 시세 표시 ' + (B.on ? '켜짐' : '꺼짐'));
+    log('연결 완료 · 전문가 ' + B.EX.length + '명 · 추천 ' + B.LD.length + '건 · 시세 표시 ' + (B.on ? '켜짐' : '꺼짐'));
   }
 
   function appOf(f){ var s = ''; try { s = f.contentDocument && f.contentDocument.URL || f.src || ''; } catch (e) { s = f.src || ''; } return /(^|\/)ln(\.html)?([?#]|$)/.test(s); }

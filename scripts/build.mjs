@@ -20,7 +20,7 @@ const SKIP = new Set([".git", ".github", "node_modules", "scripts", "dist", "cf"
 const SKIP_EXT = new Set([".map", ".md", ".sql", ".mjs"]);
 // 이미 압축된 외부 라이브러리는 그대로 복사해요
 const AS_IS = new Set(["supabase.js"]);
-// 시세 계약 전에는 한국거래소 종가 파일(tools-data.js · ln-data.js)을 배포하지 않아요. 계약 뒤 Cloudflare 환경변수 LN_PX_DATA=1 로 켜요.
+// 시세 계약 전에는 한국거래소 종가 파일(tools-data.js)을 배포하지 않아요. 계약 뒤 Cloudflare 환경변수 LN_PX_DATA=1 로 켜요.
 const PX_DATA = process.env.LN_PX_DATA === "1";
 // 맨 바깥의 옛 앱 사본(지금은 app/ 아래가 진짜예요). 옛 주소로 오면 _redirects 가 app/ 으로 보내요.
 // ops.html: 예전 운영실 사본(2단계 인증 없음 · 12/4 배포 중단). 진짜 운영실은 app/ops.html 이에요.
@@ -84,7 +84,7 @@ function walk(dir, list = []) {
   for (const name of readdirSync(dir)) {
     if (dir === ROOT && SKIP.has(name)) continue;
     if (dir === ROOT && LEGACY_ROOT.has(name)) continue;
-    if ((name === "tools-data.js" || name === "ln-data.js") && !PX_DATA) continue;   // (12/9) ln-data.js 도 거래소 종가(10/15)라 같이 빼요
+    if (name === "tools-data.js" && !PX_DATA) continue;
     const p = join(dir, name), st = statSync(p);
     if (st.isDirectory()) walk(p, list);
     else if (!SKIP_EXT.has(extname(name))) list.push(p);
