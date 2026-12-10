@@ -217,7 +217,7 @@ function series(code, date){
   }
   return { cur: num(s.c), asof: s.asof, after: out, dayClose: base };
 }
-// 상태: 진입 대기 / 보유 중 / 목표가 도달 / 손절가 이탈 (종가 기준, 먼저 닿은 쪽)
+// 상태: 진입 대기 / 보유 중 / 목표 가격 도달 / 손절가 이탈 (종가 기준, 먼저 닿은 쪽)
 function calc(o){
   var k = o.k, buy = num(k.buy), tg = num(k.target), sp = num(k.stop), sl = num(k.sell);
   // 방송에서 정리(매도) 가격을 말했으면 시세 없이 발언 가격끼리 계산해요
@@ -245,13 +245,13 @@ function lbl(o){ var k = o.k, p = o.e.p || {};
 function pct(v){ var t = (v > 0 ? "+" : v < 0 ? "-" : "") + Math.abs(v).toFixed(1) + "%"; return '<span class="ret ' + (v > 0.05 ? "up" : v < -0.05 ? "dn" : "flat") + '">' + t + "</span>"; }
 function stLine(r){
   if (!r) return null;
-  if (r.state === "hit") return "확정 · " + md(r.end) + " 목표가 도달";
+  if (r.state === "hit") return "확정 · " + md(r.end) + " 목표 가격 도달";
   if (r.state === "cut") return "확정 · " + md(r.end) + " 손절가 이탈";
   if (r.state === "hold") return "보유 중 · " + md(r.asof) + " 종가 기준";
   if (r.state === "since") return "방송일 종가 대비 · " + md(r.asof) + " 기준";
   if (r.state === "said") return "확정 · 방송에서 " + won(r.sell) + "에 정리했다고 말했어요";
   return null; }
-function stShort(r){ return r.state === "said" ? "확정 · 방송 정리가 기준" : r.state === "hit" ? "확정 · " + md(r.end) + " 목표가 도달" : r.state === "cut" ? "확정 · " + md(r.end) + " 손절가 이탈" : r.state === "hold" ? "보유 중" : "방송일 종가 대비"; }
+function stShort(r){ return r.state === "said" ? "확정 · 방송 정리가 기준" : r.state === "hit" ? "확정 · " + md(r.end) + " 목표 가격 도달" : r.state === "cut" ? "확정 · " + md(r.end) + " 손절가 이탈" : r.state === "hold" ? "보유 중" : "방송일 종가 대비"; }
 function retBox(o){ var r = o.st;
   if (!r || !r.state) return "";
   if (r.state === "wait") return '<div class="rb"><span class="badge b-wait">진입 대기</span><small>매수가 전이에요</small></div>';
@@ -266,7 +266,7 @@ function retStrip(o){ var r = o.st;
     '<p class="basis">' + (r.fromBuy ? dd(o.e.air_date) + " 방송 진입가 " + won(r.base) + " 기준" : dd(o.e.air_date) + " 방송일 종가 " + won(r.base) + " 기준") + " · 가격: 금융위원회(공공데이터포털) 종가</p>"; }
 function prices(k){ var b = num(k.buy), t = num(k.target), s = num(k.stop);
   if (!b && !t && !s) return "";
-  return '<div class="prices"><div class="' + (b ? "" : "na") + '"><small>진입가</small><b>' + (b ? won(b) : "-") + '</b></div><div class="t' + (t ? "" : " na") + '"><small>목표가</small><b>' + (t ? won(t) : "-") + '</b></div><div class="x' + (s ? "" : " na") + '"><small>손절가</small><b>' + (s ? won(s) : "-") + "</b></div></div>"; }
+  return '<div class="prices"><div class="' + (b ? "" : "na") + '"><small>진입가</small><b>' + (b ? won(b) : "-") + '</b></div><div class="t' + (t ? "" : " na") + '"><small>목표 가격</small><b>' + (t ? won(t) : "-") + '</b></div><div class="x' + (s ? "" : " na") + '"><small>손절가</small><b>' + (s ? won(s) : "-") + "</b></div></div>"; }
 function quoteOf(k){ var q = String(k.quote || "").replace(/^\[추정[^\]]*\]\s*/, "").trim(); return q; }
 function ad(){ return '<div class="ad"><span>광고 자리 · 한 줄 배너</span><b>AD</b></div>'; }
 function notice(){ return '<p class="notice">' + NOTICE + "</p>"; }
@@ -289,7 +289,7 @@ function vEp(e){
   var h = hdr() + '<div class="wrap"><div class="card"><p class="eyebrow">' + esc(e.p.channel || "SBS Biz") + " · " + dd(e.air_date) + " (" + dow(e.air_date) + ')</p><h1 class="h1">' + esc(e.p.name) + ' 종목 정리</h1><p class="sub">출연 전문가 ' + e.xs.length + "명</p></div>";
   // (12/9 ⑦3) 잠긴 회차: 날짜 · 출연만 보이고, 종목은 방송 날 입장권 링크나 로그인(앱)에서 열려요 · 에러 화면 없음
   var raw = (D.feed.episodes || []).filter(function(x){ return x.program_id === e.program_id && x.air_date === e.air_date; })[0];
-  if (raw && raw.locked) return h + '<section class="card"><h2 class="h2" style="margin:0 0 6px">방송 종목 ' + (raw.pick_count || 0) + '개</h2><p class="sub">방송 종목은 방송 날 열려요. 방송이 끝나면 오픈카톡방에 그날의 링크가 올라와요. 로그인하면 지난 회차도 볼 수 있어요.</p><a class="big-btn" style="margin-top:14px" href="app/index.html#ln/bc">리딩노트에서 보기</a></section>' + ((raw.hints || []).length ? '<section class="card"><p class="eyebrow">히든 종목</p>' + raw.hints.map(function(x){ return '<p class="sub"><b>힌트 ' + esc(x.hint) + (x.sector ? ' · ' + esc(x.sector) : '') + '</b></p>'; }).join('') + '<p class="sub">정답은 로그인하면 볼 수 있어요.</p></section>' : '') + '</div>';
+  if (raw && raw.locked) return h + '<section class="card"><h2 class="h2" style="margin:0 0 6px">방송 종목 ' + (raw.pick_count || 0) + '개</h2><p class="sub">방송 종목은 방송 날 열려요. 방송이 끝나면 오픈카톡방에 그날의 링크가 올라와요. 로그인하면 지난 회차도 볼 수 있어요.</p><a class="big-btn" style="margin-top:14px" href="index.html#ln/bc">리딩노트에서 보기</a></section>' + ((raw.hints || []).length ? '<section class="card"><p class="eyebrow">히든 종목</p>' + raw.hints.map(function(x){ return '<p class="sub"><b>힌트 ' + esc(x.hint) + (x.sector ? ' · ' + esc(x.sector) : '') + '</b></p>'; }).join('') + '<p class="sub">정답은 로그인하면 볼 수 있어요.</p></section>' : '') + '</div>';
   if (OP) h += opBox(e.code);
   e.xs.forEach(function(x, i){
     h += '<section class="card"><a class="exp-h" href="' + xHref(x.id) + '"><span class="ava">' + esc((x.name || "?").charAt(0)) + '</span><span class="nm"><b>' + esc(x.name) + "</b><small>종목 " + x.picks.length + '개 · 기록 보기</small></span><span class="chev">›</span></a>';
@@ -320,7 +320,7 @@ function vPick(o){
   var hist = (X[o.xid] ? X[o.xid].picks : []).filter(function(p){ return p.k.stock_code && p.k.stock_code === k.stock_code; }).sort(function(a, b){ return a.e.air_date < b.e.air_date ? -1 : 1; });
   if (hist.length) {
     h += '<h2 class="sec-t">기록</h2>';
-    hist.forEach(function(p, i){ var qq = quoteOf(p.k), pr = [num(p.k.buy) ? "진입가 " + won(p.k.buy) : "", num(p.k.target) ? "목표가 " + won(p.k.target) : "", num(p.k.stop) ? "손절가 " + won(p.k.stop) : ""].filter(Boolean).join(" · ");
+    hist.forEach(function(p, i){ var qq = quoteOf(p.k), pr = [num(p.k.buy) ? "진입가 " + won(p.k.buy) : "", num(p.k.target) ? "목표 가격 " + won(p.k.target) : "", num(p.k.stop) ? "손절가 " + won(p.k.stop) : ""].filter(Boolean).join(" · ");
       var body = esc(qq || (pr ? "" : "방송에서 이 종목을 이야기했어요.")) + (pr ? (qq ? "<br>" : "") + "<b>" + pr + "</b>" : "");
       h += '<div class="day">' + dd(p.e.air_date) + " (" + dow(p.e.air_date) + ')</div><div class="msg"><span class="ava sm">' + esc((o.xname || "?").charAt(0)) + "</span>" +
         (p.code && p.code !== o.code ? '<a class="bub" href="' + landUrl(p.code) + '">' : '<div class="bub">') + body + "<small>" + esc(p.e.p.name) + " 방송" + (p.k.ts ? " · " + esc(p.k.ts) + " 쯤" : "") + "</small>" + (p.code && p.code !== o.code ? "</a>" : "</div>") + "</div>";
@@ -329,7 +329,7 @@ function vPick(o){
   }
   if (e.video_url) h += '<a class="link-all" href="' + esc(e.video_url) + '" target="_blank" rel="noopener noreferrer" style="background:var(--surface)">방송 영상 보기 ↗</a>';
   return h + notice() + "</div>"; }
-var STB = { wait: ["진입 대기", "b-wait"], hold: ["보유 중", "b-hold"], hit: ["목표가 도달", "b-hit"], cut: ["손절가 이탈", "b-cut"] };
+var STB = { wait: ["진입 대기", "b-wait"], hold: ["보유 중", "b-hold"], hit: ["목표 가격 도달", "b-hit"], cut: ["손절가 이탈", "b-cut"] };
 function vExpert(id){
   var x = X[id]; if (!x) return vNone();
   var live = [], done = [];
@@ -337,7 +337,7 @@ function vExpert(id){
   var h = hdr('<a class="back" href="' + (D.eps[0] ? "land.html" : "index.html") + '">‹ 방송</a>') + '<div class="wrap"><div class="card"><div class="exp-h" style="margin:0"><span class="ava">' + esc((x.name || "?").charAt(0)) + '</span><span class="nm"><b style="font-size:22px">' + esc(x.name) + "</b><small>출연: " + esc(Object.keys(x.progs).join(", ")) + "</small></span></div></div>";
   h += '<div class="tabs" role="tablist"><button role="tab" class="' + (TAB === "on" ? "on" : "") + '" onclick="lnTab(\'on\')">유효 종목 ' + live.length + '</button><button role="tab" class="' + (TAB === "done" ? "on" : "") + '" onclick="lnTab(\'done\')">끝난 기록 ' + done.length + "</button></div>";
   var list = TAB === "on" ? live : done;
-  if (!list.length) h += '<div class="card empty"><p>' + (TAB === "on" ? "지금 유효한 종목이 없어요." : "목표가에 닿거나 손절가를 벗어난 기록이 아직 없어요.") + "</p></div>";
+  if (!list.length) h += '<div class="card empty"><p>' + (TAB === "on" ? "지금 유효한 종목이 없어요." : "목표 가격에 닿거나 손절가를 벗어난 기록이 아직 없어요.") + "</p></div>";
   list.forEach(function(o, i){ var q = quoteOf(o.k);
     var inner = '<div class="ch"><div class="nm"><b>' + esc(o.k.stock_name) + '</b><p class="sub one" style="font-size:14px">' + esc(o.e.p.name) + " · " + md(o.e.air_date) + "</p></div>" + retBox(o) + "</div>" + prices(o.k) + (q ? '<p class="pk-q" style="margin-top:10px">' + (TAB === "on" ? "최근 언급: " : "") + esc(q) + "</p>" : "");
     h += o.code ? '<a class="card" href="' + landUrl(o.code) + '">' + inner + "</a>" : '<div class="card">' + inner + "</div>";
@@ -368,7 +368,7 @@ function vMy(){
   var items = myList().map(function(c){ return findPick(c); }).filter(Boolean);
   var h = '<header class="top"><a class="logo" href="index.html">리딩<i>노트</i></a></header><div class="wrap"><h1 class="h1" style="margin:4px 2px 8px">내 종목</h1>';
   if (!items.length) return h + '<div class="card empty"><b>아직 담은 종목이 없어요</b><p>방송 종목 옆 <span class="tag hid" style="background:var(--accent);color:#fff">담기</span> 버튼을 누르면<br>여기에 모아 볼 수 있어요.</p><a class="big-btn" style="margin-top:18px" href="land.html">최근 방송 종목 보러 가기</a></div><p class="hint">담은 종목은 이 휴대폰에만 저장돼요.</p></div>';
-  var G = [["hold", "보유 중"], ["since", "방송 후"], ["wait", "진입 대기"], ["pend", "성적 준비 중"], ["hit", "목표가 도달"], ["cut", "손절가 이탈"], ["none", "가격 정보 없음"]];
+  var G = [["hold", "보유 중"], ["since", "방송 후"], ["wait", "진입 대기"], ["pend", "성적 준비 중"], ["hit", "목표 가격 도달"], ["cut", "손절가 이탈"], ["none", "가격 정보 없음"]];
   G.forEach(function(g){
     var list = items.filter(function(o){ var s = o.st && o.st.state ? o.st.state : "none"; return s === g[0]; }); if (!list.length) return;
     h += '<div class="grp-t">' + (STB[g[0]] ? '<span class="badge ' + STB[g[0]][1] + '">' + g[1] + "</span>" : '<span class="badge b-wait">' + g[1] + "</span>") + " " + list.length + "개</div>";

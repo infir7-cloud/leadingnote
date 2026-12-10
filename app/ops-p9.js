@@ -79,7 +79,7 @@
       var b = e.target.closest('[data-p9o]'); if (!b) return; var a = b.getAttribute('data-p9o'), id = b.getAttribute('data-id');
       var done = function(msg){ return function(){ if (msg) C.flash('ok', msg); draw(m, C); }; }, fail = function(x){ C.flash('bad', err(x)); };
       if (a === 'tab') { V.tab = b.getAttribute('data-v'); return draw(m, C); }
-      if (a === 'issue') { b.disabled = true; return rpc(C, 'ops_ticket_issue', { p_ep: +b.getAttribute('data-ep'), p_room: b.getAttribute('data-room'), p_kind: b.getAttribute('data-kind') }).then(function(t){ V.issued[t.id] = t; V.eps = null; return load(C, 'ticket'); }).then(done('링크를 만들었어요. 문구를 복사해 방에 올려 주세요.'), fail); }
+      if (a === 'issue') { b.disabled = true; return rpc(C, 'ops_ticket_issue', { p_ep: +b.getAttribute('data-ep'), p_room: b.getAttribute('data-room'), p_kind: b.getAttribute('data-kind') }).then(function(t){ V.issued[t.id] = t; V.eps = null; return load(C, 'ticket'); }).then(done('링크를 만들었어요. 문구를 복사해 방에 올려 주세요.'), function(x){ b.disabled = false; fail(x); }); }
       if (a === 'copy') { var ta = b.closest('.card').querySelector('textarea'); if (ta) { ta.select(); try { navigator.clipboard.writeText(ta.value).then(function(){ C.flash('ok', '복사했어요.'); }); } catch (x) { document.execCommand('copy'); } } return; }
       if (a === 'extend') return rpc(C, 'ops_ticket_extend', { p_id: +id, p_min: 30 }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('30분 늘렸어요.'), fail);
       if (a === 'close') return rpc(C, 'ops_ticket_extend', { p_id: +id, p_min: 0 }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('닫았어요.'), fail);

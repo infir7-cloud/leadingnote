@@ -172,7 +172,7 @@ begin
         'choices', case when me.tier = 'ticket' and open_ then (
             select jsonb_agg(nm order by md5(nm || (e ->> 'id'))) from (
               select o.k ->> 'stock_name' as nm
-              union all (select s.name from stocks s where s.code <> o.k ->> 'stock_code' order by md5(s.code || (e ->> 'id')) limit 2)) c) end))
+              union (select s.name from stocks s where s.code <> o.k ->> 'stock_code' and s.name is not null and s.name <> coalesce(o.k ->> 'stock_name', '') order by md5(s.code || (e ->> 'id')) limit 2)) c) end))
       from jsonb_array_elements(picks) with ordinality o(k, n) where o.k ->> 'kind' = 'secret'), '[]');
     -- 잠긴 회차: 종목명 · 횟수만 (히든은 빼요 · ⑧8)
     ments := coalesce((select jsonb_agg(jsonb_build_object('code', code, 'name', name, 'n', n, 'xs', xs)) from (
@@ -231,7 +231,7 @@ begin
       group by 1) z), '{}');
   end if;
   return base || jsonb_build_object('events', ev, 'tier', me.tier, 'x_stats', xs,
-    'price', (base -> 'price') || jsonb_build_object('on', ln_price_on()),
+    'price', coalesce(base -> 'price', '{}'::jsonb) || jsonb_build_object('on', ln_price_on()),
     'stocks', case when ln_price_on() then base -> 'stocks' else (select coalesce(jsonb_object_agg(k, jsonb_build_object('name', v ->> 'name', 'market', v ->> 'market')), '{}') from jsonb_each(base -> 'stocks') e2(k, v)) end);
 end $$;
 
@@ -253,7 +253,7 @@ begin if not is_admin() then raise exception '관리자만 할 수 있어요'; e
       'pick_count', (select count(*) from jsonb_array_elements(e.picks) k where coalesce((k ->> 'revealed')::boolean, true)),
       'hints', (select coalesce(jsonb_agg(jsonb_build_object('hint', ln_choseong(k ->> 'stock_name'),
           'sector', (select t.name from stock_themes st join themes t on t.id = st.theme_id where st.stock_code = k ->> 'stock_code' order by t.sort limit 1))), '[]')
-        from jsonb_array_elements(e.picks) k where k ->> 'kind' = 'secret'),
+        from jsonb_array_elements(e.picks) k where k ->> 'kind' = 'secret' and coalesce((k ->> 'revealed')::boolean, true)),
       'tickets', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'room_name', r.name, 'kind', t.kind, 'until', t.until,
           'hits', (select count(*) from ln_ticket_hits h where h.ticket_id = t.id and not h.late), 'late_hits', (select count(*) from ln_ticket_hits h where h.ticket_id = t.id and h.late)) order by t.created_at desc), '[]')
         from ln_tickets t join ln_rooms r on r.id = t.room_id where t.ep_id = e.id)) order by e.air_date desc)
@@ -301,12 +301,12 @@ begin if not is_admin() then raise exception '관리자만 할 수 있어요'; e
   return coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'n', (select count(*) from stock_themes s where s.theme_id = t.id)) order by t.sort, t.name) from themes t where t.active), '[]'); end $$;
 create or replace function public.ops_theme_pending(p_limit int default 200) returns jsonb language plpgsql security definer set search_path = public as $$
 begin if not is_admin() then raise exception '관리자만 할 수 있어요'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_object('id', abs(hashtext(s.stock_code || ':' || s.theme_id)), 'stock_code', s.stock_code, 'stock_name', coalesce(k.name, s.stock_code), 'theme_id', s.theme_id, 'theme_name', t.name) order by s.updated_at)
+  return coalesce((select jsonb_agg(jsonb_build_object('id', abs(hashtext(s.stock_code || ':' || s.theme_id)::bigint), 'stock_code', s.stock_code, 'stock_name', coalesce(k.name, s.stock_code), 'theme_id', s.theme_id, 'theme_name', t.name) order by s.updated_at)
     from (select * from stock_themes where status = 'pending' order by updated_at limit p_limit) s join themes t on t.id = s.theme_id left join stocks k on k.code = s.stock_code), '[]'); end $$;
 create or replace function public.ops_theme_set(p_id bigint, p_theme int, p_ok boolean) returns void language plpgsql security definer set search_path = public as $$
 declare r stock_themes;
 begin if not is_admin() then raise exception '관리자만 할 수 있어요'; end if;
-  select * into r from stock_themes where abs(hashtext(stock_code || ':' || theme_id)) = p_id and status = 'pending' limit 1;
+  select * into r from stock_themes where abs(hashtext(stock_code || ':' || theme_id)::bigint) = p_id and status = 'pending' limit 1;
   if r.stock_code is null then raise exception '이미 처리했어요'; end if;
   delete from stock_themes where stock_code = r.stock_code and theme_id = r.theme_id;
   if p_theme is not null then insert into stock_themes (stock_code, theme_id, source, status) values (r.stock_code, p_theme, 'ops', 'ok') on conflict (stock_code, theme_id) do update set status = 'ok', source = 'ops', updated_at = now(); end if; end $$;

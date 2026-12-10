@@ -209,6 +209,7 @@ function toolsSec(){
     FUNS.map(function(t){ return '<button type="button" class="nt-tile" data-nt="' + t[0] + '"><b>' + t[1] + '</b></button>'; }).join('') + '</div>';
 }
 document.addEventListener('click', function(e){
+  var bc = e.target.closest && e.target.closest('[data-v3bc]'); if (bc) { e.preventDefault(); tell('go', 'ln', 'bc'); return; }
   var b = e.target.closest && e.target.closest('[data-nt]'); if (!b) return; e.preventDefault();
   var v = b.getAttribute('data-nt').split(':');
   if (v[0] === 'p9') { try { window.top.__p9.openView(v[1] === 'search' ? 'p9search' : 'p9terms'); } catch (er) {} return; }

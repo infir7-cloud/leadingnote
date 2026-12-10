@@ -601,7 +601,7 @@
       '<p class="bn-pv-s">' + esc(sl.p.name) + ' · ' + esc(k.expert_name || '') + ' · ' + md(sl.date) + ' 방송</p>';
     if (it.lock) return '<div class="bn-pv">' + head + '<p class="bn-pv-q">공개되면 종목과 매수·목표 가격을 바로 정리해 드려요.</p></div>';
     var ret = it.ret ? '<div class="bn-pv-r"><small>' + (it.ret.done ? '매도 수익률' : '방송 후 수익률') + '</small><b class="' + (it.ret.v > 0 ? 'up' : it.ret.v < 0 ? 'down' : '') + '">' + pctTxt(it.ret.v) + '</b></div>' : '<div class="bn-pv-r"><small>' + (pxOK() ? '방송 후 수익률' : '수익률') + '</small><b class="mute">' + (pxOK() ? '시세 표시 준비 중' : '방송에서 정리하면 계산돼요') + '</b></div>';
-    var kv = '<dl class="bn-pv-kv"><div><dt>매수가</dt><dd>' + wonTxt(k.buy) + '</dd></div><div><dt>목표가</dt><dd>' + wonTxt(k.target) + '</dd></div>' +
+    var kv = '<dl class="bn-pv-kv"><div><dt>매수가</dt><dd>' + wonTxt(k.buy) + '</dd></div><div><dt>목표 가격</dt><dd>' + wonTxt(k.target) + '</dd></div>' +
       (k.stop ? '<div><dt>손절가</dt><dd>' + wonTxt(k.stop) + '</dd></div>' : '') + (k.sell ? '<div><dt>매도가</dt><dd>' + wonTxt(k.sell) + '</dd></div>' : '') + '</dl>';
     // 네이버 차트 그림을 직접 불러오지 않고, 지금 가격 넣어 보기 + 네이버 바로가기로 바꿨어요
     var chart = k.stock_code && window.__lnQuick ? window.__lnQuick(k.stock_code, k.stock_name, k.buy, k.target) : '';

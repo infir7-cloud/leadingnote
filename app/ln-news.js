@@ -78,14 +78,17 @@
   }
   function load(){
     loadBrief();
-    var c = client();
+    var c = client(), COLS2 = COLS + ',made_at';
     if (c) {
-      return Promise.resolve(c.from('material_news').select(COLS).order('d', { ascending: false }).order('ord', { ascending: true }).limit(80))
+      return Promise.resolve(c.from('material_news').select(COLS2).order('d', { ascending: false }).order('ord', { ascending: true }).limit(80))
+        .then(function(r){ if (!r.error) return r; return c.from('material_news').select(COLS).order('d', { ascending: false }).order('ord', { ascending: true }).limit(80); })
         .then(function(r){ if (r.error) throw r.error; take(r.data); })
         .catch(function(e){ N.err = String(e && e.message || e); redraw(); });
     }
     var k = cfg(); if (!k) { N.err = 'no-config'; return Promise.resolve(); }
-    return fetch('https://' + k.projectId + '.supabase.co/rest/v1/material_news?select=' + COLS + '&order=d.desc,ord.asc&limit=80', { headers: { apikey: k.anonKey, Authorization: 'Bearer ' + k.anonKey } })
+    var hd = { headers: { apikey: k.anonKey, Authorization: 'Bearer ' + k.anonKey } };
+    var get = function(cols){ return fetch('https://' + k.projectId + '.supabase.co/rest/v1/material_news?select=' + cols + '&order=d.desc,ord.asc&limit=80', hd); };
+    return get(COLS2).then(function(r){ return r.ok ? r : get(COLS); })
       .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(take).catch(function(e){ N.err = String(e && e.message || e); redraw(); });
   }
@@ -97,7 +100,7 @@
   function item(r){
     var st = Array.isArray(r.stocks) ? r.stocks : [], bcTag = bcOf(r, bcMap());
     var names = st.map(function(s){ if (s.c && !s.idx && /^[0-9A-Z]{6}$/.test(String(s.c))) return '<button type="button" class="nm" data-a="mnStock" data-v="' + esc(s.c) + '|' + esc(s.n || '') + '">' + esc(s.n) + '</button>'; var u = stockUrl(s); return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.n) + '</a>'; }).join('<span class="mn-dot">·</span>');
-    var chg = r.chg != null && r.chg !== '' ? '<span class="mn-c ' + (Number(r.chg) >= 0 ? 'up' : 'down') + '">' + fmt(r.chg) + '</span>' : '';
+    var chg = pxOn() && r.chg != null && r.chg !== '' ? '<span class="mn-c ' + (Number(r.chg) >= 0 ? 'up' : 'down') + '">' + fmt(r.chg) + '</span>' : '';
     var th = (r.themes || []).map(function(t){ return '<a class="mn-th" href="' + esc(search(t + ' 관련주')) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>'; }).join('');
     return '<article class="mn-it">' +
       // 제목을 누르면 기사 원문 (11/26) · 종목은 이름을 눌러요 ('종목 보기' 버튼은 이름과 같은 일이라 뺐어요)

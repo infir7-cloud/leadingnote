@@ -122,7 +122,7 @@
         '<span class="ln-source">' + srcLine(p) + '</span>' : '<h2 class="ln-h">방송 가격과 비교</h2>');
       var cells = '';
       if (last) { var rb = (p.s.c / last.k.buy - 1) * 100; cells += '<div class="ln-inset" style="flex:1"><span class="ln-muted">방송 구매가 대비</span><div class="ln-num ln-' + (rb > 0 ? 'up' : rb < 0 ? 'down' : '') + '">' + sgn(rb) + '%</div><span class="ln-muted">' + won(last.k.buy) + '원 · ' + md(last.e.air_date) + '</span></div>'; }
-      if (tgt) { var rt = (tgt.k.target / p.s.c - 1) * 100; cells += '<div class="ln-inset" style="flex:1"><span class="ln-muted">' + (rt > 0 ? '목표가까지' : '목표가 넘음') + '</span><div class="ln-num">' + sgn(rt) + '%</div><span class="ln-muted">' + won(tgt.k.target) + '원</span></div>'; }
+      if (tgt) { var rt = (tgt.k.target / p.s.c - 1) * 100; cells += '<div class="ln-inset" style="flex:1"><span class="ln-muted">' + (rt > 0 ? '목표 가격까지' : '목표 가격 넘음') + '</span><div class="ln-num">' + sgn(rt) + '%</div><span class="ln-muted">' + won(tgt.k.target) + '원</span></div>'; }
       if (cells) h += '<div class="ln-btn-row">' + cells + '</div>';
       h += '</section>';
     }

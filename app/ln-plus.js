@@ -252,10 +252,20 @@
   ].join('\n');
 
   // ── 서버에서 읽기
+  function bcFeed(c){
+    var tk = null; try { tk = new URL(window.top.location.href).searchParams.get('t') || ((document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/) || [])[1] ? decodeURIComponent(document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/)[1]) : null); } catch (e) {}
+    var v2no = false; try { v2no = !tk && Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) {}
+    if (v2no) return q(c.rpc('bc_feed'));
+    return q(c.rpc('bc_feed2', { p_t: tk || null })).then(function(r){
+      if (r && !r.error && r.data) { try { localStorage.removeItem('ln.v2no'); } catch (e) {} return r; }
+      if (r && r.error && (r.error.code === 'PGRST202' || /404|not find the function/i.test(String(r.error.message || '')))) { try { localStorage.setItem('ln.v2no', String(Date.now())); } catch (e) {} }
+      return q(c.rpc('bc_feed'));
+    });
+  }
   function load(){
     var c = sb(), L = window.__lnLive;
     if (!c || !L || !L.ready) return setTimeout(load, 300);
-    Promise.all([q(c.rpc('mention_feed')), q(c.from('ai_notes').select('kind,key,body,line,by,made_at,facts').in('kind', ['stock', 'expert']).limit(1000)), q(c.rpc('bc_feed')), q(c.from('site_config').select('value').eq('key', 'daily_brief').maybeSingle()), q(c.rpc('rank_feed')), q(c.from('site_config').select('value').eq('key', 'help').maybeSingle()), q(c.from('site_config').select('value').eq('key', 'expert_titles').maybeSingle()), q(c.from('bc_sched').select('at,program_id,first').not('program_id', 'is', null).gte('day', ymdOf(nowK() - 2 * 864e5)).lte('day', ymdOf(nowK() + 3 * 864e5)).order('at').limit(400))]).then(function(rs){
+    Promise.all([q(c.rpc('mention_feed')), q(c.from('ai_notes').select('kind,key,body,line,by,made_at,facts').in('kind', ['stock', 'expert']).limit(1000)), bcFeed(c), q(c.from('site_config').select('value').eq('key', 'daily_brief').maybeSingle()), q(c.rpc('rank_feed')), q(c.from('site_config').select('value').eq('key', 'help').maybeSingle()), q(c.from('site_config').select('value').eq('key', 'expert_titles').maybeSingle()), q(c.from('bc_sched').select('at,program_id,first').not('program_id', 'is', null).gte('day', ymdOf(nowK() - 2 * 864e5)).lte('day', ymdOf(nowK() + 3 * 864e5)).order('at').limit(400))]).then(function(rs){
       // SBS Biz 편성표(본방송·재방송 시각): 방송 시간 칩에 써요
       if (rs[7] && !rs[7].error && rs[7].data) X.sched = rs[7].data;
       // 전문가 호칭(자문역 · 전문가): 운영실 '전문가'에서 정해요 · 없으면 자문역

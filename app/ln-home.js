@@ -199,13 +199,23 @@
   // ── 서버
   function client(){ try { return window.__lnAuth && window.__lnAuth.sb; } catch (e) { return null; } }
   function q(p){ return Promise.resolve(p).then(function(r){ return r; }, function(e){ return { error: e }; }); }
+  function bcFeed(c){
+    var tk = null; try { tk = new URL(window.top.location.href).searchParams.get('t') || ((document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/) || [])[1] ? decodeURIComponent(document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/)[1]) : null); } catch (e) {}
+    var v2no = false; try { v2no = !tk && Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) {}
+    if (v2no) return q(c.rpc('bc_feed'));
+    return q(c.rpc('bc_feed2', { p_t: tk || null })).then(function(r){
+      if (r && !r.error && r.data) { try { localStorage.removeItem('ln.v2no'); } catch (e) {} return r; }
+      if (r && r.error && (r.error.code === 'PGRST202' || /404|not find the function/i.test(String(r.error.message || '')))) { try { localStorage.setItem('ln.v2no', String(Date.now())); } catch (e) {} }
+      return q(c.rpc('bc_feed'));
+    });
+  }
   function load(){
     var c = client(); if (!c) return Promise.resolve();
     // 이야기방 미리보기(talk)는 지금 홈 순서에 없어서 불러오지 않아요 (11/26 · 요청 2번 줄임).
     // 순서에 'talk'를 다시 넣으면 불러와요. 커뮤니티 글은 운영실에서 커뮤니티를 켰을 때만 섞어요.
     var wantTalk = Object.keys(ORDER).some(function(k){ return ORDER[k].indexOf('talk') >= 0; }), cmOn = !!(window.__lnNoteCfg && window.__lnNoteCfg.cm_on);
     return Promise.all([
-      q(c.rpc('bc_feed')),
+      bcFeed(c),
       wantTalk ? q(c.from('ln_talk').select('stock_id,nickname,body,created_at').order('created_at', { ascending: false }).limit(3)) : null,
       wantTalk && cmOn ? q(c.from('cm_chat').select('agenda_id,nickname,body,created_at').neq('agenda_id', 'zz-test').order('created_at', { ascending: false }).limit(3)) : null
     ]).then(function(rs){
@@ -232,7 +242,9 @@
   }
   // 종목별 전문가 의견 (stock_opinion: 승인된 의견 + 공개 기록 + 방송 종목 · 최근 30일 · 전문가당 마지막 1개)
   function needOp(code){
-    if (!code || H.op[code]) return; H.op[code] = { loading: true }; var c = client(); if (!c) return;
+    if (!code || H.op[code]) return;
+    try { var P9w = (window.top || window).__p9; if (P9w && P9w.lib && P9w.lib.canSee && !P9w.lib.canSee('ticket')) return; } catch (e) {}   /* ln-p9.js 는 바깥 셸에 있어요 — 이 문서의 window.__p9 는 true 표시뿐이라 top 을 봐요 */
+    H.op[code] = { loading: true }; var c = client(); if (!c) return;
     q(c.rpc('stock_opinion', { p_code: code })).then(function(r){ H.op[code] = r && r.data ? r.data : { n: 0, err: true }; redraw(); });
   }
   var SP = { buy: ['매수', '#F04452'], add: ['추가매수', '#F04452'], hold: ['보유', '#F59F00'], watch: ['관망', '#8B95A1'], reduce: ['비중축소', '#3182F6'], sell: ['매도', '#3182F6'] };
@@ -394,7 +406,7 @@
     if (o.ret == null) return { k: 'no', t: '방송가는 다음 장 마감 뒤에 잡혀요' };
     // 방송일이 아직 기준일(마지막 종가일)이면 성적이 0%로 보이므로, 첫 거래일 전에는 화살표·색 없이 안내만
     if (o.asof && o.date && o.date >= o.asof) return { k: 'no', t: '다음 거래일부터 성적이 쌓여요' };
-    if (o.target && o.cur >= o.target) return { k: 'ok', t: '★ 목표가에 닿았어요' };
+    if (o.target && o.cur >= o.target) return { k: 'ok', t: '★ 목표 가격에 닿았어요' };
     if (o.ret < 0) return { k: 'dn', t: '▼ 방송가보다 ' + pct(-o.ret) .replace('+', '') + ' 아래예요' };
     if (o.target) return { k: 'up', t: '▲ 방송 후 ' + pct(o.ret) + ' · 목표까지 ' + pct(o.toTarget).replace('+', '') + ' 남았어요' };
     return { k: 'up', t: '▲ 방송 후 ' + pct(o.ret) + ' 올랐어요' };
@@ -446,7 +458,7 @@
       var used = {}, top = [];
       // 기사 등락률은 그 기사의 첫 종목 것이라, 다른 종목을 골랐을 때는 숫자를 붙이지 않아요
       rows.some(function(r){ var L = (r.stocks || []).filter(function(z){ return z && z.c && !z.idx && /^[0-9A-Z]{6}$/.test(String(z.c)); }), s = L.filter(function(z){ return !used[z.c]; })[0]; if (s) { used[s.c] = 1; top.push({ s: s, chg: s === L[0] ? r.chg : null }); } return top.length >= 3; });
-      var chips = top.map(function(t){ var s = t.s; return '<button class="hm-chip" data-a="stock" data-v="' + esc(s.c) + '" data-name="' + esc(s.n) + '">' + esc(s.n) + (t.chg != null && t.chg !== '' ? ' <b>' + pct(Number(t.chg), 2) + '</b>' : '') + '</button>'; }).join('');
+      var chips = top.map(function(t){ var s = t.s; return '<button class="hm-chip" data-a="stock" data-v="' + esc(s.c) + '" data-name="' + esc(s.n) + '">' + esc(s.n) + (priceOn() && t.chg != null && t.chg !== '' ? ' <b>' + pct(Number(t.chg), 2) + '</b>' : '') + '</button>'; }).join('');
       return hero('var(--ln-hero-bg)', '<span class="hm-dot"></span>장 열림 · 지금 ' + hm(n), top.length ? '지금 시장을 움직이는<br>재료 ' + top.length + '가지' : '오늘 장, 무엇이<br>움직였을까요?', top.length ? '등락률은 기사 작성 때 기준이에요 · 눌러서 전체 보기 ›' : '재료 뉴스와 데이터로 본 종목을 모았어요', chips ? '<div class="hm-chips">' + chips + '</div>' : '', 'mnOpen');
     }
     if (S.k === 'pre') {
@@ -511,8 +523,8 @@
     var title, sub, l1, v1, l2, v2, buy, sell;
     if (o.target && (o.buy || (on && o.base))) {
       buy = o.buy || o.base; sell = o.target;
-      title = '해당 종목 예상 수익이 궁금하다면?'; sub = esc(o.name) + ' · 방송에서 말한 목표가 ' + won(o.target) + '원까지 오르면?';
-      l1 = '방송가에 100만 원'; v1 = won(Math.floor(1e6 / buy) * buy) + '원'; l2 = '목표가 도달 시'; v2 = won(Math.floor(1e6 / buy) * o.target) + '원';
+      title = '해당 종목 예상 수익이 궁금하다면?'; sub = esc(o.name) + ' · 방송에서 말한 목표 가격 ' + won(o.target) + '원까지 오르면?';
+      l1 = '방송가에 100만 원'; v1 = won(Math.floor(1e6 / buy) * buy) + '원'; l2 = '목표 가격 도달 시'; v2 = won(Math.floor(1e6 / buy) * o.target) + '원';
     } else if (on && o.base && o.cur) {
       buy = o.base; sell = o.cur;
       title = esc(o.name) + ', 방송 때 샀다면 지금 얼마?'; sub = md(o.date) + ' 방송 · ' + (o.fromBuy ? '방송에서 말한 매수가' : '방송일 종가') + ' 기준';
@@ -824,7 +836,7 @@
         (on ? pxNote() : '<p class="hm-note">방송에서 전문가가 한 말이에요 · 사거나 팔라는 권유가 아니에요</p>') + '</section>';
       if (p0.k.target || p0.k.buy || (on && o.base)) {
         var b = p0.k.buy || o.base, s = p0.k.target || o.cur || b;
-        h += '<section class="hm-calc"><p class="q">해당 종목 예상 수익이 궁금하다면?</p><p class="s">' + (p0.k.target ? '방송에서 말한 목표가 ' + won(p0.k.target) + '원까지 오르면?' : '방송 때 샀다면 지금 얼마일까요?') + '</p>' +
+        h += '<section class="hm-calc"><p class="q">해당 종목 예상 수익이 궁금하다면?</p><p class="s">' + (p0.k.target ? '방송에서 말한 목표 가격 ' + won(p0.k.target) + '원까지 오르면?' : '방송 때 샀다면 지금 얼마일까요?') + '</p>' +
           '<button class="hm-btn" data-a="hmCalc" data-v="' + Math.round(b) + ',' + Math.round(s) + ',' + esc(px && px.m || '') + '">수수료·세금까지 계산해 보기</button></section>';
       }
     }

@@ -367,7 +367,7 @@
     if (k === 'rk') { P9.rk = p[1]; return w.render(); }
     if (k === 'day') { P9.day = p[1]; return w.render(); }
     if (k === 'ago') { P9.ago = +p[1] || 14; return w.render(); }
-    if (k === 'stock') { try { if (w.STOCKS && w.STOCKS[p[1]]) return w.A.stock(p[1]); } catch (e) { } return w.A.stock(p[1]); }
+    if (k === 'stock') { try { if (p[2]) { var h0 = w.__lnHome || H(); h0.names = h0.names || {}; h0.names[p[1]] = p[2]; } } catch (e) { } return w.A.stock(p[1], el); }
     if (k === 'px') { return openPx(p[1], p[2]); }
     if (k === 'go') { return goRoute(p[1]); }
     if (k === 'ep') { return openEp(p[1]); }
@@ -453,7 +453,7 @@
   function load2() {
     var c = client(); if (!c) return setTimeout(load2, 500);
     /* 서버에 새 함수가 없다고 확인되면(404) 6시간 동안은 부르지 않아요 — 실패 왕복을 아껴요 */
-    var v2no = false; try { v2no = Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) { }
+    var v2no = false; try { v2no = !TK && Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) { }
     if (v2no) { P9.feed2 = null; P9.at = Date.now(); return redraw(); }
     q(c.rpc('bc_feed2', { p_t: TK || null })).then(function (r) {
       if (r && !r.error && r.data) { P9.feed2 = r.data; try { localStorage.removeItem('ln.v2no'); } catch (e) { } if (r.data.ticket_bad) { TK = null; document.cookie = 'ln_t=;path=/;max-age=0'; } }

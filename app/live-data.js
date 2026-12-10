@@ -63,7 +63,7 @@
         // (12/9 ⑦0) 노출 단계를 서버가 판단하는 rec_feed2 를 먼저 써요. 옛 서버(함수 없음)면 rec_feed 그대로
         var tk = null; try { tk = (new URL(topWin().location.href)).searchParams.get('t') || ((document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/) || [])[1] ? decodeURIComponent(document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/)[1]) : null); } catch (e) {}
         // 서버에 rec_feed2 가 없다고 확인되면(404) 6시간 동안 바로 rec_feed 를 불러요 — 실패 왕복 1번을 아껴요
-        var v2no = false; try { v2no = Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) {}
+        var v2no = false; try { v2no = !tk && Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) {}
         var feedP = function(){ if (v2no) return q(sb.rpc('rec_feed'));
           return q(sb.rpc('rec_feed2', { p_t: tk })).then(function(r){
             if (r && !r.error && r.data) { try { localStorage.removeItem('ln.v2no'); } catch (e) {} return r; }
@@ -309,7 +309,7 @@
         return sheetWrap('기록이 이상해요', '<p style="font-size:1.0625rem;margin:.25rem 0 .75rem">어떤 점이 방송과 다른가요?</p>' +
           '<div style="display:grid;gap:.5rem">' + REP.map(function(x){ return '<button class="chip" data-a="lnRepPick" data-v="' + x[0] + '" aria-pressed="' + (r.reason === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
           '<label for="ln-rep-memo" style="display:block;margin:1rem 0 .35rem;font-weight:600">더 알려 주실 내용 (선택)</label>' +
-          '<textarea id="ln-rep-memo" class="field" maxlength="200" rows="3" style="width:100%;resize:vertical" placeholder="예: 방송에서는 목표가를 6만원이라고 했어요">' + escH(r.memo || '') + '</textarea>' +
+          '<textarea id="ln-rep-memo" class="field" maxlength="200" rows="3" style="width:100%;resize:vertical" placeholder="예: 방송에서는 목표 가격을 6만원이라고 했어요">' + escH(r.memo || '') + '</textarea>' +
           '<button class="btn btn-primary btn-block" style="margin-top:1rem" data-a="lnRepSend"' + (r.reason && !r.busy ? '' : ' disabled') + '>' + (r.busy ? '보내는 중이에요' : '운영자에게 알리기') + '</button>' +
           '<p class="small" style="margin-top:.6rem;opacity:.75">누가 알렸는지는 다른 회원에게 보이지 않아요. 같은 기록은 한 번만 알릴 수 있어요.</p>');
       }

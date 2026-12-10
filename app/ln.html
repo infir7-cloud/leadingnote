@@ -1442,7 +1442,7 @@ var LEADINGS = [
 ];
 var SEED_MSGS = [
   {s:'mir',n:'오*진',at:'2026-10-16T09:07',t:'아침부터 바쁘네요',l:3},
-  {s:'mir',n:'서*희',at:'2026-10-16T09:15',t:'두 분이 같이 같이 말하니 믿음이 가네요',l:12},
+  {s:'mir',n:'서*희',at:'2026-10-16T09:15',t:'두 분이 같이 말하니 믿음이 가네요',l:12},
   {s:'mir',n:'강*수',at:'2026-10-16T09:31',t:'손해 막는 가격이 5,000원이랑 4,950원으로 조금씩 다르네요. 저는 5,000원으로 잡았어요',l:8},
   {s:'mir',n:'배*란',at:'2026-10-16T10:12',t:'방송 보면서 천천히 따라가 보려고요',l:5},
   {s:'nuri',n:'김*수',at:'2026-10-15T13:50',t:'파세요 알림 받고 바로 팔았어요',l:6},
@@ -2569,7 +2569,7 @@ function screenQuote(c){
     '<div class="kv" style="margin-top:0"><div><span>시작 가격</span><b>'+(halt?'-':won(q.open))+'</b></div><div><span>거래량</span><b>'+q.vol.toLocaleString('ko-KR')+'주</b></div>'+
     '<div><span>가장 높은 가격</span><b class="up">'+(halt?'-':won(q.high))+'</b></div><div><span>가장 낮은 가격</span><b class="down">'+(halt?'-':won(q.low))+'</b></div>'+
     '<div style="grid-column:1/-1"><span>회사 크기 (시가총액)</span><b>'+capText(q.cap)+'</b></div></div>'+
-    '<button class="btn btn-line btn-block" data-x="go:tools:s-'+c+'">이 종목 진단 · 목표가 계산 (도구) ›</button>'+
+    '<button class="btn btn-line btn-block" data-x="go:tools:s-'+c+'">이 종목 진단 · 목표 가격 계산 (도구) ›</button>'+
     '<p class="small">자료: '+esc(PX.src||'한국거래소')+' · 실서비스에서는 매일 장 마감 뒤 자동으로 새 가격이 들어와요 · 투자 권유가 아니에요</p></section>';
   return h+'</main>';
 }
