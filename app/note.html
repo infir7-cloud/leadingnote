@@ -24,7 +24,7 @@ button,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-decoration:none}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
-main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
+main{max-width:480px;margin:0 auto;padding:12px 14px 40px;min-height:100vh;box-sizing:border-box;background:var(--bg)}@media (min-width:520px){main{box-shadow:0 0 0 1px var(--line)}}html[data-wide] main{max-width:840px}
 .card{background:var(--surface);border-radius:20px;padding:20px;margin-bottom:12px}
 .v3-plan{padding:8px 16px}.v3-pr{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.v3-pr:last-of-type{border-bottom:0}.v3-pr .d{flex:none;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--accent-soft,var(--ln-tint));font-weight:800}.v3-pr.on .d{background:var(--accent);color:var(--on-accent)}.v3-pr .n{flex:1;display:flex;flex-direction:column}.v3-pr .go{font-size:24px;color:var(--ink3)}
 .v3-rules summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}.v3-rules summary::after{content:'펼치기';margin-left:auto;font-size:15px;color:var(--ink3)}.v3-rules[open] summary::after{content:'접기'}
@@ -94,6 +94,11 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 .write textarea:focus{outline:0;border-color:var(--accent)}
 .write .btn{width:auto;min-width:76px}
 .hint{margin-top:8px;font-size:13.5px;color:var(--ink3)}
+.nt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nt-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:84px;padding:16px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.nt-tile b{font-size:17px;font-weight:800;letter-spacing:-.02em}.nt-tile span{font-size:14px;color:var(--ink2);text-wrap:pretty}
+.nt-fun .nt-tile{min-height:60px;justify-content:center}
+html.cw-680 .nt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .disc{margin:18px 8px 4px;font-size:13px;line-height:1.6;color:var(--ink3);text-align:center}
 .past a{display:flex;align-items:center;gap:10px;min-height:60px;padding:12px 0;border-bottom:1px solid var(--line)}
 .past a:last-child{border:0}.past span{flex:1;min-width:0}.past b{display:block}
@@ -110,7 +115,7 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 </style>
 </head>
 <body>
-<main id="v" aria-live="polite"></main>
+<main id="v" class="app" aria-live="polite"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
 (function(){
@@ -123,7 +128,9 @@ var CORNER = {
   evening: { name: '석간', icon: '🌙', when: '평일 오후 5:30' }
 };
 var ORDER = ['morning', 'week', 'why', 'theme', 'evening'];
-var DISC = '본 콘텐츠는 투자 권유가 아니며, 투자 판단의 책임은 본인에게 있습니다.';
+var DISC = '방송에서 나온 내용을 기록한 정보예요. 투자 권유가 아니고, 틀린 내용이 있을 수 있어요.';   // (12/9 ⑧9) 리딩노트 자체 문구
+// (12/9) 셸의 12/9 패치(ln-p9-note.js)가 만든 「의견이 갈린 날」 · 오늘의 테마 카드 · 카드로 보내기를 불러 써요
+function P9N(){ try { var p = window.top.__p9; return p && p.note ? p.note : null; } catch (e) { return null; } }
 var S = { route: 'home', list: null, posts: {}, err: null, revealTimer: null };
 var $v = document.getElementById('v');
 
@@ -189,23 +196,34 @@ function loadList(){ return rpc('note_list', { p_corner: null, p_limit: 30 }).th
 function loadPost(id){ return rpc('note_get', { p_id: id }).then(function(d){ if (d) S.posts[id] = d; return d; }); }
 function latest(corner){ return (S.list || []).filter(function(p){ return p.corner === corner; })[0] || null; }
 
-// ── (12/4 UI v3 9-1) 맨 위 「이번 주 방송」 편성표 — 셸이 받아 둔 방송 편성(bc_feed)을 그대로 써요
-function weekPlan(){
-  var bc = null; try { bc = window.top.__lnHome && window.top.__lnHome.bc; } catch (e) {}
-  var ps = (bc && bc.programs || []).filter(function(p){ return p.weekday >= 1 && p.weekday <= 5 && (p.every_weeks || 1) === 1; }).sort(function(a, b){ return a.weekday - b.weekday; });
-  if (!ps.length) { if (!window.__wpTry || window.__wpTry < 3) { window.__wpTry = (window.__wpTry || 0) + 1; setTimeout(function(){ try { if (!location.hash || /^#?$/.test(location.hash)) draw(); } catch (e) {} }, 2500); } return ''; }
-  var WD = ['', '월', '화', '수', '목', '금'], now = new Date(Date.now() + 9 * 3600e3), today = now.getUTCDay();
-  function t12(s){ var m = String(s || '').match(/^(\d+):(\d+)/); if (!m) return ''; var hh = +m[1]; return (hh >= 18 ? '밤 ' : hh >= 12 ? '오후 ' : '오전 ') + (hh > 12 ? hh - 12 : hh) + ':' + m[2]; }
-  return '<div class="sec" style="margin-top:6px"><h2>이번 주 방송</h2><span class="sub">SBS Biz · 본방송</span></div><div class="card v3-plan">' +
-    ps.map(function(p){ var on = p.weekday === today; return '<button class="v3-pr' + (on ? ' on' : '') + '" data-v3bc="1"><span class="d">' + WD[p.weekday] + '</span><span class="n"><b>' + esc(p.name) + '</b><span class="sub">' + (on ? '오늘 ' : '') + t12(p.air_time) + '</span></span><span class="go">›</span></button>'; }).join('') +
-    '<p class="sub" style="margin:10px 2px 0">줄을 누르면 방송 종목으로 가요 · 편성은 바뀔 수 있어요</p></div>';
+// (12/10) 「이번 주 방송」 요일별 편성표는 노트에서 뺐어요 (홈 요일 버튼 · 방송종목 탭에 있어요)
+
+// ── (12/10) 도구를 노트와 합쳤어요: 노트 내용 아래에 도구 → 놀이터 순서로 붙여요
+var TOOLS = [['p9:terms', '방송 용어 사전', '방송에서 들은 말 쉽게'],   // 종목 검색은 방송종목 탭 맨 위로 옮겼어요 (12/10)
+  ['tools:home', '계산기', '수익·세금·물타기 계산'], ['tools:tp', '목표·손절가', '얼마에 팔지 미리 정하기'], ['tools:learn', '주식 기본기', '처음이라면 여기서 시작']];
+var FUNS = [['fun:luck', '오늘의 운세'], ['fun:test', '주식 성향 테스트'], ['fun:quiz', '두뇌 퀴즈'], ['fun:card', '카드 짝 맞추기'], ['fun:game', '게임'], ['fun:bal', '밸런스 게임']];
+function toolsSec(){
+  return '<div class="sec" style="margin-top:22px"><h2>도구</h2><span class="sub">누르면 바로 열려요</span></div><div class="nt-grid">' +
+    TOOLS.map(function(t){ return '<button type="button" class="nt-tile" data-nt="' + t[0] + '"><b>' + t[1] + '</b><span>' + t[2] + '</span></button>'; }).join('') + '</div>' +
+    '<div class="sec"><h2>놀이터</h2><span class="sub">잠깐 쉬어 가기</span></div><div class="nt-grid nt-fun">' +
+    FUNS.map(function(t){ return '<button type="button" class="nt-tile" data-nt="' + t[0] + '"><b>' + t[1] + '</b></button>'; }).join('') + '</div>';
 }
-document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-v3bc]'); if (!b) return; e.preventDefault(); tell('go', 'ln', 'bc'); });
+document.addEventListener('click', function(e){
+  var bc = e.target.closest && e.target.closest('[data-v3bc]'); if (bc) { e.preventDefault(); tell('go', 'ln', 'bc'); return; }
+  var b = e.target.closest && e.target.closest('[data-nt]'); if (!b) return; e.preventDefault();
+  var v = b.getAttribute('data-nt').split(':');
+  if (v[0] === 'p9') { try { window.top.__p9.openView(v[1] === 'search' ? 'p9search' : 'p9terms'); } catch (er) {} return; }
+  tell('go', v[0], v[1]);
+});
 
 // ── 화면: 홈
 function vHome(){
   if (!S.list) return skel(3);
-  var h = weekPlan() + '<div class="sec" style="margin-top:6px"><h2>오늘의 노트</h2><span class="sub">댓글로 같이 생각해요</span></div>';
+  var n9 = P9N();
+  // (12/9 ⑧2) 코너 칩 4개 — 누르면 그 코너로 가요
+  var chips = '<div class="p9-chips" role="group" aria-label="노트 코너" style="margin:2px -14px 6px;padding:2px 14px">' + [['week', '이번 주 일정'], ['theme', '오늘의 테마'], ['why', '왜 올랐게?'], ['split', '의견이 갈린 날']].map(function(c){ return '<button class="p9-chip" data-go="' + c[0] + '" aria-pressed="false">' + c[1] + '</button>'; }).join('') + '</div>';
+  /* (12/10) 요일별 방송 편성(weekPlan)은 노트에 안 맞아서 뺐어요 — 방송 편성은 홈 요일 버튼 · 방송종목 탭에 있어요 */
+  var h = (n9 ? chips : '') + (n9 ? n9.themeTeaser() : '') + '<div class="sec" style="margin-top:6px"><h2>오늘의 노트</h2><span class="sub">댓글로 같이 생각해요</span></div>';
   if (S.err) h += '<div class="card empty">' + esc(S.err) + '<br><button class="btn s" data-a="retry" style="margin-top:12px">다시 불러오기</button></div>';
   ORDER.forEach(function(k){
     var p = latest(k), c = CORNER[k];
@@ -214,6 +232,8 @@ function vHome(){
     h += '<button class="cn" data-go="p-' + p.id + '"><div class="kick">' + c.icon + ' ' + c.name + ' <span>· ' + dayK(p.publish_at) + ' ' + timeK(p.publish_at) + '</span></div>' +
       '<h3>' + esc(p.title) + '</h3><div class="meta">' + badge + (p.question ? '<span class="sub">' + esc(p.question) + '</span>' : '') + (p.people ? '<span class="sub">' + p.people + '명 참여</span>' : '') + '</div></button>';
   });
+  if (n9) h += n9.splitTeaser();
+  h += toolsSec();
   h += '<details class="card v3-rules"><summary><b>노트는 이렇게 운영해요</b></summary><ul class="rules"><li>글은 정해진 시간에 올라와요.</li><li>댓글은 카카오로 가입한 분만 쓸 수 있어요. 읽기는 누구나 돼요.</li><li>링크·전화번호·종목 추천 글은 자동으로 가려지고, 운영자가 확인해요.</li></ul></details>';
   return h + '<p class="disc">' + DISC + '</p>';
 }
@@ -304,6 +324,7 @@ function skel(n){ var h = ''; for (var i = 0; i < n; i++) h += '<div class="skel
 function draw(){
   var r = S.route, m = /^p-(\d+)$/.exec(r);
   if (m) $v.innerHTML = vPost(+m[1]);
+  else if (r === 'split' && P9N()) $v.innerHTML = backBtn() + P9N().splitScreen();
   else if (CORNER[r]) { var p = latest(r); if (p) { S.route = 'p-' + p.id; return draw(); } $v.innerHTML = S.list ? backBtn() + '<div class="card empty">' + CORNER[r].name + ' 글을 준비하고 있어요 (' + CORNER[r].when + ')</div>' : skel(2); }
   else $v.innerHTML = vHome();
 }
@@ -315,6 +336,8 @@ function go(r, opt){
 
 // ── 누르기
 document.addEventListener('click', function(e){
+  var p9 = e.target.closest && e.target.closest('[data-p9n]'); if (p9 && P9N()) { e.preventDefault(); P9N().click(p9, document); return; }
+  var p9t = e.target.closest && e.target.closest('[data-a="p9"]'); if (p9t && P9N()) { e.preventDefault(); var v9 = p9t.getAttribute('data-v') || ''; P9N().click({ getAttribute: function(){ return v9; } }, document); return; }
   var t = e.target.closest('[data-go],[data-a],[data-stock]'); if (!t) return;
   if (t.hasAttribute('data-go')) { e.preventDefault(); go(t.getAttribute('data-go')); return; }
   if (t.hasAttribute('data-stock')) { openStock(t.getAttribute('data-stock'), t.getAttribute('data-name')); return; }
@@ -351,7 +374,7 @@ function ask(t, s, ok, fn){ sheet('<h3>' + esc(t) + '</h3><p>' + esc(s) + '</p><
 // ── 셸이 부르는 곳
 function siteCfg(){ try { return JSON.parse(localStorage.getItem('site.v1')) || {}; } catch (e) { return {}; } }
 window.__site = {
-  apply: function(c){ document.documentElement.setAttribute('data-theme', c && c.theme === 'dark' ? 'dark' : 'light'); },
+  apply: function(c){ document.documentElement.setAttribute('data-theme', c && c.theme === 'dark' ? 'dark' : 'light'); document.documentElement.toggleAttribute('data-wide', !!(c && c.wide)); },   /* (12/10) 다른 탭과 같은 기둥 폭: 태블릿 480px · PC 840px */
   go: function(r){ go(r || 'home', { quiet: true }); }
 };
 window.__site.apply(siteCfg());
@@ -360,6 +383,7 @@ try { var back = sessionStorage.getItem('ln.note.back'); if (back && !start) { s
 S.route = start || 'home';
 draw();
 loadList().then(draw);
+window.__noteApi = { go: go, draw: draw };   // (12/9) 셸에서 「의견이 갈린 날」로 보낼 때
 })();
 </script>
 </body>

@@ -3,7 +3,7 @@
  *  · 종목 상세 (06 명세 2-1~2-6, 10 시세 명세): 맨 위 히어로(현재가·전일 대비·기준·출처) → [관심종목 담기][네이버 증권 ↗]
  *      → 차트 카드(1개월·3개월 · 방송한 날 표시 · 방송 구매가 대비 · 목표가까지) → 방송에서 나온 말 → 내 수익률 계산
  *      → (기존) 전문가 의견 · 투표 · 몇 층 · 쉬운 기업 정보 → 이 종목을 말한 전문가 N명 → 이야기방
- *      지운 것: 예전 가격 머리, 네이버 버튼 여러 개, 「방송 추천 후 얼마나 움직였을까?」, 「예상 수익이 궁금하다면?」, 겹치던 전문가 요약
+ *      지운 것: 예전 가격 머리, 네이버 버튼 여러 개, 「방송 기록 후 얼마나 움직였을까?」, 「예상 수익이 궁금하다면?」, 겹치던 전문가 요약
  *  · 전문가 홈 (3-1~3-5): 「지켜보는 종목」 이름, 줄 전체 = 종목 상세 + 오른쪽 ☆/★, 3개 뒤 「N개 더 보기」, 3칸 탭(고정)
  *  · 홈 (1-2): 「예상 수익이 궁금하다면?」 칸 지우기
  *  · (4단계) 성적표: 판정 5건 이상만 순위 · 1건당 평균 · 기간(30일·3개월·전체) · 5건 미만 접기
@@ -22,7 +22,13 @@
   function sgn(v, d) { d = d == null ? 1 : d; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d); }
   function md(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[1]) + '.' + (+p[2]) : ''; }
   function topW() { try { return W.top; } catch (e) { return W; } }
-  function pxOK() { try { return W.LN_PX === true || topW().LN_PX === true; } catch (e) { return W.LN_PX === true; } }
+  /* (12/9 ⑤0) 코드 스위치(LN_PX)가 켜져 있어도 운영실 스위치(서버 price_on)가 꺼져 있으면 가격을 안 보여 주고 요청도 안 보내요 */
+  function pxOK() {
+    var on = false; try { on = W.LN_PX === true || topW().LN_PX === true; } catch (e) { on = W.LN_PX === true; }
+    if (!on) return false;
+    try { var t = topW(), f = (t.__p9 && t.__p9.feed2) || (t.__lnHome && t.__lnHome.bc); if (!f || f.price_on !== true) return false; } catch (e) { return false; }
+    return true;
+  }
   function home() { try { return topW().__lnHome || null; } catch (e) { return null; } }
 
   /* ---------- 가격 ---------- */
@@ -97,7 +103,7 @@
         '<span class="ln-source">' + (r != null ? '전일 대비 · ' : '') + srcLine(p) + '</span>';
     } else if (pxOK() && p && p.err) h += '<span class="ln-sub">가격을 불러오지 못했어요</span>';
     else if (pxOK()) h += '<span class="ln-sub">가격을 불러오는 중이에요</span>';
-    h += '<span class="ln-sub">' + (ps.length ? '방송 추천 ' + ps.length + '회 · 전문가 ' + nX + '명 · 최근 ' + md(ps[0].e.air_date) : '아직 방송에서 추천한 기록이 없어요') + '</span>';
+    h += '<span class="ln-sub">' + (ps.length ? '방송 기록 ' + ps.length + '회 · 전문가 ' + nX + '명 · 최근 ' + md(ps[0].e.air_date) : '아직 방송에서 언급한 기록이 없어요') + '</span>';
     var watched = false; try { watched = !!(st && W.isWatch && W.isWatch(code)); } catch (e) { }
     h += '<div class="ln-btn-row v3-acts">' +
       (st ? '<button class="ln-btn ln-btn--pri v3-onhero" data-a="' + (watched ? 'unwatch' : 'addWatch') + '" data-v="' + esc(code) + '">' + (watched ? '★ 관심종목에 있어요' : '☆ 관심종목 담기') + '</button>' : '') +
@@ -116,7 +122,7 @@
         '<span class="ln-source">' + srcLine(p) + '</span>' : '<h2 class="ln-h">방송 가격과 비교</h2>');
       var cells = '';
       if (last) { var rb = (p.s.c / last.k.buy - 1) * 100; cells += '<div class="ln-inset" style="flex:1"><span class="ln-muted">방송 구매가 대비</span><div class="ln-num ln-' + (rb > 0 ? 'up' : rb < 0 ? 'down' : '') + '">' + sgn(rb) + '%</div><span class="ln-muted">' + won(last.k.buy) + '원 · ' + md(last.e.air_date) + '</span></div>'; }
-      if (tgt) { var rt = (tgt.k.target / p.s.c - 1) * 100; cells += '<div class="ln-inset" style="flex:1"><span class="ln-muted">' + (rt > 0 ? '목표가까지' : '목표가 넘음') + '</span><div class="ln-num">' + sgn(rt) + '%</div><span class="ln-muted">' + won(tgt.k.target) + '원</span></div>'; }
+      if (tgt) { var rt = (tgt.k.target / p.s.c - 1) * 100; cells += '<div class="ln-inset" style="flex:1"><span class="ln-muted">' + (rt > 0 ? '목표 가격까지' : '목표 가격 넘음') + '</span><div class="ln-num">' + sgn(rt) + '%</div><span class="ln-muted">' + won(tgt.k.target) + '원</span></div>'; }
       if (cells) h += '<div class="ln-btn-row">' + cells + '</div>';
       h += '</section>';
     }
@@ -153,9 +159,9 @@
     Array.prototype.slice.call(main.querySelectorAll('section.shead, section.hm-calc')).forEach(function (n) { n.remove(); });
     Array.prototype.slice.call(main.querySelectorAll('section')).forEach(function (s) {
       var t = txt(s.querySelector('h2,h3,.t2-h'));
-      if (/^방송 추천 후 얼마나 움직였을까/.test(t) || /^차트/.test(t) || /^전문가 \d+명 기록/.test(t)) s.remove();
+      if (/^방송 기록 후 얼마나 움직였을까/.test(t) || /^차트/.test(t) || /^전문가 \d+명 기록/.test(t)) s.remove();
     });
-    /* 예전 종목 머리(이름만 있는 첫 칸·네이버 링크) 정리 — 추천 기록이 없는 종목 화면 */
+    /* 예전 종목 머리(이름만 있는 첫 칸·네이버 링크) 정리 — 방송 기록이 없는 종목 화면 */
     Array.prototype.slice.call(main.querySelectorAll('a[href*="stock.naver.com"]')).forEach(function (a) { if (!a.closest('.v3-stock')) { var sec = a.closest('section'); a.remove(); if (sec && !txt(sec)) sec.remove(); } });
     var plainHead = main.querySelector('main > .t2 > section.t2-sec, :scope > .t2 > section.t2-sec');
     if (plainHead && plainHead.querySelector('.t2-h') && !plainHead.querySelector('.hm-sh')) {
@@ -163,7 +169,7 @@
     }
     /* 이름 바꾸기 */
     Array.prototype.slice.call(main.querySelectorAll('h2.sech')).forEach(function (h) {
-      if (/이 종목을 추천한 전문가/.test(h.textContent)) { var n = h.querySelector('.cnt'); h.innerHTML = '이 종목을 말한 전문가 <span class="cnt">' + (n ? n.textContent : '') + '</span>명'; }
+      if (/이 종목을 언급한 전문가/.test(h.textContent)) { var n = h.querySelector('.cnt'); h.innerHTML = '이 종목을 말한 전문가 <span class="cnt">' + (n ? n.textContent : '') + '명</span>'; }
     });
     /* 새 머리 넣기: 가입 띠(있으면) 다음 */
     var top = D.createElement('div'); top.innerHTML = stockTop(code);
@@ -211,7 +217,7 @@
       var tabs = D.createElement('div'); tabs.className = 'ln-tabs-sticky v3-xtabs';
       tabs.innerHTML = '<div class="ln-chips ln-chips--scroll" role="group" aria-label="전문가 홈 바로가기">' +
         (lead ? '<button class="ln-chip" data-v3go="v3x-watch">지켜보는 종목 ' + nWatch + '</button>' : '') +
-        '<button class="ln-chip' + (talkOn ? '' : '') + '" data-a="dtab" data-v="record" data-v3go="v3x-done">끝난 추천</button>' +
+        '<button class="ln-chip' + (talkOn ? '' : '') + '" data-a="dtab" data-v="record" data-v3go="v3x-done">끝난 기록</button>' +
         '<button class="ln-chip' + (talkOn ? ' is-on' : '') + '" data-a="dtab" data-v="talk" data-v3go="v3x-done">이야기방</button></div>';
       prof.parentNode.insertBefore(tabs, prof.nextSibling);
     }
@@ -271,11 +277,11 @@
     var h = '<main class="v3-rank"><div class="ln-stack">' +
       '<h1 class="ln-title" style="padding:6px 4px 0">' + per + (ok.length ? '<br>' + (function () { var t = ok[0].x.name + ' ' + ((W.xTitle && W.xTitle(ok[0].x)) || ''); t = t.trim(); try { return esc(W.josa(t, '이', '가')); } catch (e) { var c = t.charCodeAt(t.length - 1) - 0xAC00; return esc(t) + (c >= 0 && c <= 11171 && c % 28 ? '이' : '가'); } })() + ' 1위예요' : '<br>순위에 오를 만큼 판정이 쌓인 전문가가 아직 없어요') + '</h1>' +
       '<div class="ln-seg" role="group" aria-label="기간">' + [['30', '최근 30일'], ['90', '3개월'], ['all', '전체']].map(function (o) { return '<button data-v3rk="' + o[0] + '" aria-selected="' + (RK === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="ln-note"><b>이렇게 계산해요</b><br>방송·공개 채널에서 말한 구매 가격에서 판매 가격(아직 가지고 있으면 장 마감 가격)까지의 수익률을, 판정이 끝난 추천 <b>1건당 평균</b>으로 봐요. 판정 5건 이상인 전문가만 순위에 넣어요.<br><b class="ln-up">빨강</b> 올라서 끝남 · <b class="ln-down">파랑</b> 내려서 끝남</div>' +
+      '<div class="ln-note"><b>이렇게 계산해요</b><br>방송·공개 채널에서 말한 구매 가격에서 판매 가격(아직 가지고 있으면 장 마감 가격)까지의 수익률을, 판정이 끝난 기록 <b>1건당 평균</b>으로 봐요. 판정 5건 이상인 전문가만 순위에 넣어요.<br><b class="ln-up">빨강</b> 올라서 끝남 · <b class="ln-down">파랑</b> 내려서 끝남</div>' +
       (ok.length ? ok.map(card).join('') : '<div class="ln-card ln-empty"><b class="ln-body">' + per + ' 판정 5건 이상인 전문가가 없어요</b><span>기간을 늘려 보세요</span></div>');
     if (few.length) h += '<button class="ln-btn ln-btn--quiet ln-btn--block" data-v3more="1">판정 5건 미만 전문가 ' + few.length + '명 보기</button>' +
       few.map(function (r) { return '<div class="v3-more" hidden>' + card(r, null) + '</div>'; }).join('');
-    return h + '<p class="ln-disclaimer">공개된 추천을 모아 계산했어요 · 투자 권유가 아니에요</p></div></main>';
+    return h + '<p class="ln-disclaimer">공개된 기록을 모아 계산했어요 · 투자 권유가 아니에요</p></div></main>';
   }
   function rankDOM(main) {
     if (!main || main.classList.contains('v3-rank')) return;
