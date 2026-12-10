@@ -205,7 +205,7 @@
     // 순서에 'talk'를 다시 넣으면 불러와요. 커뮤니티 글은 운영실에서 커뮤니티를 켰을 때만 섞어요.
     var wantTalk = Object.keys(ORDER).some(function(k){ return ORDER[k].indexOf('talk') >= 0; }), cmOn = !!(window.__lnNoteCfg && window.__lnNoteCfg.cm_on);
     return Promise.all([
-      q(c.rpc('bc_feed')),
+      q(c.rpc('bc_feed2', { p_t: (function(){try{var m=document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/);return (new URL(location.href)).searchParams.get('t')||(m?decodeURIComponent(m[1]):null);}catch(e){return null;}})() })).then(function(r){ return r && !r.error && r.data ? r : q(c.rpc('bc_feed')); }),
       wantTalk ? q(c.from('ln_talk').select('stock_id,nickname,body,created_at').order('created_at', { ascending: false }).limit(3)) : null,
       wantTalk && cmOn ? q(c.from('cm_chat').select('agenda_id,nickname,body,created_at').neq('agenda_id', 'zz-test').order('created_at', { ascending: false }).limit(3)) : null
     ]).then(function(rs){
