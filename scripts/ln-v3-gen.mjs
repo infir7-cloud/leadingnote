@@ -12,8 +12,10 @@ let light = sec(L, D).replace(':root, :root[data-theme="light"] {', "html:root:r
 let dark = sec(D, SYS).replace(':root[data-theme="dark"] {', 'html:root:root:root[data-v3="dark"] {');
 if (!light.includes("html:root:root:root {") || !dark.includes('[data-v3="dark"]')) throw new Error("선택자 바꾸기 실패");
 // 옛 색 --raise 자리 (카드보다 살짝 들어간 칸)
-light = light.replace("--ln-inset: #EAEFF3;", "--ln-inset: #EAEFF3;\n  --ln-raise: #F2F6F9;");
-dark = dark.replace("--ln-inset: #111A2A;", "--ln-inset: #111A2A;\n  --ln-raise: #1D2C44;");
+// (12/9) 2030 스킨: 값이 바뀌어도 --ln-inset 줄 바로 뒤에 넣어요
+light = light.replace(/(--ln-inset: #[0-9A-Fa-f]{6};)/, "$1\n  --ln-raise: #F7F8FA;");
+dark = dark.replace(/(--ln-inset: #[0-9A-Fa-f]{6};)/, "$1\n  --ln-raise: #1C2540;");
+if (!light.includes("--ln-raise") || !dark.includes("--ln-raise")) throw new Error("--ln-raise 넣기 실패");
 // 다크에 글꼴·카카오 변수가 빠져 있어 라이트 값을 그대로 써요(같은 문서라 상속됨) — 확인만
 const rest = sec(SZ, BG) + "\n" + lines.slice(TX - 1).join("\n");
 const map = readFileSync(new URL("../design/ln-v3-src/legacy-map.css", import.meta.url), "utf8");

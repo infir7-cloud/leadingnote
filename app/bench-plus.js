@@ -1,7 +1,7 @@
 /* 리딩노트 · 쓰기 편한 기능 더하기 (bench-plus.js)
    index.html(맨 바깥 셸)의 </body> 바로 앞, stock-sheet.js 다음 줄에 <script src="bench-plus.js?v=2"></script> 한 줄만 넣으면 동작해요.
    세 서비스 화면 코드는 고치지 않고, 바깥에서 아래를 덧붙여요.
-   1) 많이 리딩된 종목 띠: 최근 7일 전문가 추천이 많은 종목을 맨 위에서 돌아가며 보여줘요 (누르면 종목 창)
+   1) 많이 리딩된 종목 띠: 최근 7일 전문가 기록이 많은 종목을 맨 위에서 돌아가며 보여줘요 (누르면 종목 창)
    2) 실시간 토론 창: PC는 떼어 내 옮기고 크기를 바꾸는 창(오른쪽에 붙이기 가능), 휴대폰은 아래에서 올라오는 창
    3) 투자 도구 종목 화면 차트: 기간(20·40·60일), 십자선과 값 표시, 선 두께, 평균선, 면 채우기, 현재가 가로선
    4) 투자 도구 종목 화면 '자세히 보기': 투자 지표 · 수급(누가 샀는지) · 호가(판매대기·구매대기) — Supabase 표 stock_detail
@@ -254,7 +254,7 @@
     for (var i = 0; i < flows.length; i++) { var v = Number(flows[i][k] || 0), g = v > 0 ? 1 : v < 0 ? -1 : 0; if (!g) break; if (!sg) sg = g; if (g !== sg) break; s++; }
     return { n: s, sign: sg };
   }
-  function pxOK(){ try { return window.LN_PX === true || (window.top !== window && window.top.LN_PX === true); } catch (e) { return window.LN_PX === true; } }
+  function pxOK(){ var on; try { on = window.LN_PX === true || (window.top !== window && window.top.LN_PX === true); } catch (e) { on = window.LN_PX === true; } if (!on) return false; try { var t = window.top; if (typeof t.__lnPxOn === 'function') return t.__lnPxOn(); } catch (e) {} return on; }   // (12/9 ⑤0) 운영실 스위치도 같이 봐요
   function detailHTML(code, w){
     var nv = 'https://m.stock.naver.com/domestic/stock/' + code + '/total';
     // 시세 계약 전: 수급·호가·지표는 거래소 자료라서 우리 화면에 띄우지 않고 네이버 증권으로 안내해요
@@ -307,6 +307,8 @@
   // ===================== 5) 많이 리딩된 종목 띠 =====================
   var TOP = { list: [], i: 0, t: null, open: false, src: '', loading: false, tried: false };
   function topFromFeed(){
+    // (12/9 ⑥6) 띠 이름 「언급순위」 · 방송에서 언급된 횟수 기준. 방송 피드(노출 단계를 서버가 거른 값)를 먼저 써요
+    try { var P9 = window.__p9; if (P9 && P9.lib && P9.lib.feed()) { var R = P9.lib.rankList('all').slice(0, 5); if (R.length) return R.map(function(o){ return { code: o.code, name: o.name, experts: o.nx, n: o.n, last: 0, cnt: true }; }); } } catch (e) {}
     var L = window.__lnLive, F = L && L.feed; if (!F || !F.events) return null;
     var now = F.now ? Date.parse(F.now) : Date.now(), from = now - 7 * 864e5, by = {};
     F.events.forEach(function(e){
@@ -333,7 +335,7 @@
     });
   }
   function topItemHTML(x, rank){
-    var meta = x.experts ? '전문가 ' + x.experts + '명' + (x.n > x.experts ? ' · ' + x.n + '번' : '') : x.n ? x.n + '번 언급' : '';
+    var meta = x.cnt ? x.n + '회' + (x.experts ? ' · 전문가 ' + x.experts + '명' : '') : x.experts ? '전문가 ' + x.experts + '명' + (x.n > x.experts ? ' · ' + x.n + '회' : '') : x.n ? x.n + '회 언급' : '';
     return '<span class="bp-rk">' + rank + '</span><span class="bp-nm">' + esc(x.name) + '</span>' + (meta ? '<span class="bp-mt">' + meta + '</span>' : '');
   }
   function drawTop(){
@@ -344,11 +346,11 @@
     el.hidden = hide; if (hide) { stopRoll(); return; }
     if (TOP.i >= TOP.list.length) TOP.i = 0;
     var x = TOP.list[TOP.i];
-    el.innerHTML = '<div class="bp-top-in"><span class="bp-tl"><span class="bp-tl-l">많이 리딩된 종목</span><span class="bp-tl-s" aria-hidden="true">많이 리딩</span></span>' +
+    el.innerHTML = '<div class="bp-top-in"><span class="bp-tl"><span class="bp-tl-l">언급순위</span><span class="bp-tl-s" aria-hidden="true">언급순위</span></span>' +
       '<button type="button" class="bp-ti" data-bp-top="go" data-code="' + esc(x.code) + '" data-name="' + esc(x.name) + '" aria-label="' + (TOP.i + 1) + '위 ' + esc(x.name) + ', 종목 창 열기"><span class="bp-slide">' + topItemHTML(x, TOP.i + 1) + '</span></button>' +
       '<button type="button" class="bp-tm" data-bp-top="more" aria-expanded="' + TOP.open + '" aria-controls="bp-top-list">' + (TOP.open ? '닫기 ▴' : 'TOP ' + TOP.list.length + ' ▾') + '</button></div>' +
       (TOP.open ? '<ol class="bp-top-list" id="bp-top-list">' + TOP.list.map(function(y, i){ return '<li><button type="button" data-bp-top="go" data-code="' + esc(y.code) + '" data-name="' + esc(y.name) + '">' + topItemHTML(y, i + 1) + '</button></li>'; }).join('') +
-        '</ol><p class="bp-top-note">최근 7일 동안 전문가들이 공개적으로 추천·언급한 종목이에요. 투자 권유가 아니에요.</p>' : '');
+        '</ol><p class="bp-top-note">최근 7일 방송에서 언급된 횟수 기준이에요. 투자 권유가 아니에요.</p>' : '');
     startRoll();
   }
   function stopRoll(){ if (TOP.t) { clearInterval(TOP.t); TOP.t = null; } }
@@ -465,7 +467,7 @@
       '<p class="bp-gh">종목 화면</p>' +
       sw('detailOpen', "'자세히 보기' 늘 펼쳐 두기", '투자 지표 · 수급 · 호가') +
       '<p class="bp-gh">맨 위 띠 · 토론 창</p>' +
-      sw('roll', '많이 리딩된 종목 띠') +
+      sw('roll', '언급순위 띠') +
       (A.roll ? seg('rollSec', [[0, '멈춤'], [5, '5초'], [10, '10초']], '넘어가는 간격') : '') +
       (WIDE.matches ? sw('dock', '토론 창 오른쪽에 붙이기') : '') +
       '<button type="button" class="bp-reset" data-bp="reset">고급 설정 처음대로</button></div>';

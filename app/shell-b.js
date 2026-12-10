@@ -28,6 +28,7 @@
     tools: svg('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/>'),
     fun: svg('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c.8 1.3 2 2 3.5 2s2.7-.7 3.5-2"/><path d="M9 9.6h.01M15 9.6h.01"/>'),
     cm: svg('<path d="M4 6.5C4 5.1 5.1 4 6.5 4h11C18.9 4 20 5.1 20 6.5v7c0 1.4-1.1 2.5-2.5 2.5H10l-4.5 4v-4C4.7 16 4 15.3 4 14.5z"/><path d="M8.5 9h7M8.5 12h4"/>'),
+    news: svg('<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2h-1M7.5 8.5h6M7.5 12h6M7.5 15.5h4"/>'),
     note: svg('<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8.5 9h7M8.5 12.5h4.5"/>'),
     my: svg('<circle cx="12" cy="8.5" r="3.75"/><path d="M4.5 20c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5"/>'),
     chev: svg('<path d="M9 6l6 6-6 6"/>'),
@@ -40,8 +41,9 @@
   var TABS = [
     ['home', '홈', 'ln', 'home'],
     ['bc', '방송종목', 'ln', 'bc'],
-    ['tools', '도구', 'tools', 'home'],
+    /* 12/10: 도구는 노트와 합쳤어요(노트 위 = 테마·의견이 갈린 날·노트, 아래 = 도구·놀이터). 노트 자리에는 재료 뉴스(뉴스)가 들어와요 */
     ['note', '노트', 'note', 'home'],
+    ['news', '뉴스', 'ln', 'news'],
     ['my', 'MY', 'ln', 'more']
   ];
   var SEG = {
@@ -73,9 +75,8 @@
     return { app: app, route: route };
   }
   function tabOf(app, route){
-    if (app === 'tools') return 'tools';
-    if (app === 'note' || app === 'cm') return 'note';
-    if (app === 'fun') return 'tools';
+    if (app === 'tools' || app === 'fun' || app === 'note' || app === 'cm') return 'note';
+    if (route === 'news') return 'news';
     if (route === 'bc' || route === 'bcall' || route === 'tbl' || route === 'experts' || /^x-/.test(route)) return 'bc';
     if (route === 'more' || route === 'watch' || route === 'alerts' || route === 'install') return 'my';
     return 'home';
@@ -102,7 +103,7 @@
     '#bn-side,#bn-panel{display:none}',
     /* 많이 리딩된 종목 띠는 홈에서만 */
     'html:not(.bn-home) #bp-top{display:none!important}',
-    /* 방송종목 맨 위: 전체 추천 기록 */
+    /* 방송종목 맨 위: 전체 방송 기록 */
     '.bn-all{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:0 0 8px;padding:8px 14px;border:0;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer}',
     '.bn-all>svg:first-child{width:26px;height:26px;flex:none;color:var(--t2-acc-ink,var(--accent))}.bn-all span{flex:1;min-width:0;display:flex;flex-direction:column}.bn-all b{font-size:16px;font-weight:800;letter-spacing:-.02em}.bn-all small{font-size:13px;color:var(--ink2);font-weight:600}.bn-all>svg:last-child{width:20px;height:20px;flex:none;color:var(--ink2)}',
     '.bn-all[aria-current="page"]{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft,var(--acc-soft))}',
@@ -131,7 +132,7 @@
     '  #bn-top #bp-top .bp-ti .bp-mt{display:none}',
     '  #bn-top #bp-top .bp-top-in>.bp-tl{display:inline-flex;flex:none;align-items:center;margin-right:6px;padding:2px 6px;border-radius:6px;font-size:12px;font-weight:700;color:var(--ink2);background:var(--raise)}',
     '  #bn-top #bp-top .bp-tl-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#bn-top #bp-top .bp-tl-s{display:inline}',
-    '  #bn-top #bp-top .bp-slide{flex:1;min-width:0}#bn-top #bp-top .bp-nm{max-width:none;flex:1 1 auto;min-width:0;font-weight:800}',
+    '  #bn-top #bp-top .bp-slide{flex:1;min-width:0}#bn-top #bp-top .bp-nm{max-width:none;flex:0 1 auto;min-width:0;font-weight:800;white-space:nowrap}#bn-top #bp-top .bp-rk{flex:none}:root.ln-large #bn-top #bp-top .bp-nm{font-size:17px!important}#bn-top #bp-top .bp-mt{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '}',
     /* 전체 메뉴 서랍 */
     '#bn-dr{position:fixed;inset:0;z-index:96;display:flex}',
@@ -252,7 +253,7 @@
 
   side.innerHTML = '<button type="button" class="bn-logo" data-bn="menu" aria-label="리딩노트 전체 메뉴 열기" aria-haspopup="dialog"><i>' + MARK + '</i><span><b>리딩노트</b><small>방송 속 고수 종목을 한눈에</small></span></button>' +
     TABS.map(function(t){ return '<button type="button" class="bn-mi" data-tab="' + t[0] + '">' + IC[t[0]] + '<span>' + t[1] + '</span></button>'; }).join('') +
-    '<div class="bn-join" id="bn-join"><b>카카오로 3초 만에 가입</b><span>관심 전문가의 새 방송 종목과 추천을 알려 드려요. 무료예요.</span><button type="button" class="bn-kk" data-tab="my">카카오로 시작하기</button></div>' +
+    '<div class="bn-join" id="bn-join"><b>카카오로 3초 만에 가입</b><span>관심 전문가의 새 방송 종목을 알려 드려요. 무료예요.</span><button type="button" class="bn-kk" data-tab="my">카카오로 시작하기</button></div>' +
     '<div class="bn-foot"><button type="button" class="bn-mi bn-th" data-bn="theme"></button></div>';
   tab.innerHTML = TABS.map(function(t){ return '<button type="button" data-tab="' + t[0] + '">' + IC[t[0]] + '<span>' + t[1] + '</span></button>'; }).join('');
 
@@ -267,10 +268,10 @@
 
   // ---- 전체 메뉴 서랍 (로고를 누르면 열려요)
   var DR = [
-    ['home', '홈', [['홈', 'ln', 'home'], ['오늘의 재료 뉴스', 'ln', 'news'], ['시세 조회', 'ln', 'quotes'], ['전문가 성적표', 'ln', 'rank']]],
-    ['bc', '방송종목', [['전체 추천 기록', 'ln', 'tbl'], ['이번 주 방송', 'ln', 'bc'], ['지난 방송', 'ln', 'bcall'], ['전문가 찾기', 'ln', 'experts']]],
-    ['tools', '도구', [['계산기', 'tools', 'home'], ['종목 검색', 'tools', 'search'], ['목표·손절가', 'tools', 'tp'], ['주식 기본기', 'tools', 'learn'], ['놀이터 · 운세·퀴즈·게임', 'fun', 'home']].filter(function(x){ return pxOK() || x[2] !== 'search'; })],
-    ['note', '노트', [['오늘의 노트', 'note', 'home'], ['왜 올랐게?', 'note', 'why'], ['오늘의 테마', 'note', 'theme'], ['이번 주 일정', 'note', 'week']]],
+    ['home', '홈', [['홈', 'ln', 'home'], ['시세 조회', 'ln', 'quotes'], ['전문가 기록', 'ln', 'rank']]],
+    ['bc', '방송종목', [['전체 방송 기록', 'ln', 'tbl'], ['이번 주 방송', 'ln', 'bc'], ['지난 방송', 'ln', 'bcall'], ['전문가 찾기', 'ln', 'experts']]],
+    ['note', '노트', [['오늘의 노트', 'note', 'home'], ['오늘의 테마', 'note', 'theme'], ['이번 주 일정', 'note', 'week'], ['왜 올랐게?', 'note', 'why'], ['계산기', 'tools', 'home'], ['주식 기본기', 'tools', 'learn'], ['놀이터 · 운세·퀴즈·게임', 'fun', 'home']]],
+    ['news', '뉴스', [['오늘의 재료 뉴스', 'ln', 'news']]],
     ['cm', '커뮤니티', [['이번 주 토론', 'cm', 'home'], ['실시간 토론', 'cm', 'chat'], ['토론 목록', 'cm', 'agendas'], ['내 활동', 'cm', 'me']]],
     ['my', 'MY', [['MY 홈', 'ln', 'more'], ['관심 종목', 'ln', 'watch'], ['알림', 'ln', 'alerts'], ['화면 밝기 바꾸기', '', 'theme']]]
   ];
@@ -282,7 +283,7 @@
       '<div class="dr-h"><span class="bn-mb" aria-hidden="true" style="cursor:default">' + MARK + '</span><span class="bn-wm"><b>리딩노트</b><small>전체 메뉴</small></span><button type="button" class="dr-x" data-dr="x" aria-label="메뉴 닫기">×</button></div>' +
       DR.filter(function(sec){ return sec[0] !== 'cm' || cmOn(); }).map(function(sec){ return '<section class="dr-sec"><h2 class="dr-sh">' + IC[sec[0]] + esc(sec[1]) + (sec[0] === c.tab ? '<em>지금 보는 곳</em>' : '') + '</h2><div class="dr-g">' +
         sec[2].map(function(it){ return '<button type="button" class="dr-it" data-dr="go" data-app="' + it[1] + '" data-r="' + it[2] + '">' + esc(it[0]) + '</button>'; }).join('') + '</div></section>'; }).join('') +
-      (member() ? '' : '<div class="dr-join"><b>무료 가입하고 알림 받기</b><span>관심 전문가의 새 방송 종목과 추천을 알려 드려요</span><button type="button" data-dr="go" data-app="ln" data-r="more">카카오로 3초 만에 시작</button></div>') +
+      (member() ? '' : '<div class="dr-join"><b>무료 가입하고 알림 받기</b><span>관심 전문가의 새 방송 종목을 알려 드려요</span><button type="button" data-dr="go" data-app="ln" data-r="more">카카오로 3초 만에 시작</button></div>') +
       '<div class="dr-ft"><button type="button" data-dr="go" data-app="ln" data-r="install">앱 설치하기</button><button type="button" data-dr="go" data-app="ln" data-r="more">서비스 안내</button></div></div>';
     document.body.appendChild(dr); document.body.style.overflow = 'hidden';
     dr.addEventListener('click', function(e){
@@ -315,7 +316,7 @@
     var S2 = SEG_OFF[c.tab] ? null : SEG[c.tab];
     if (S2) {
       seg.hidden = false;
-      seg.innerHTML = (c.tab === 'bc' ? '<button type="button" class="bn-all" data-bn-all="1"' + (c.route === 'tbl' ? ' aria-current="page"' : '') + '>' + svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 9.5v10"/>') + '<span><b>전체 추천 기록</b><small>방송·전문가 추천을 표로 한눈에</small></span>' + IC.chev + '</button>' : '') + '<div class="bn-track" role="group" aria-label="' + esc(TABS.filter(function(x){ return x[0] === c.tab; })[0][1]) + ' 화면 고르기">' + S2.map(function(s, i){ return '<button type="button" data-seg="' + i + '"' + (i === c.seg ? ' aria-current="page"' : '') + '>' + esc(s[0]) + '</button>'; }).join('') + '</div>';
+      seg.innerHTML = (c.tab === 'bc' ? '<button type="button" class="bn-all" data-bn-all="1"' + (c.route === 'tbl' ? ' aria-current="page"' : '') + '>' + svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 9.5v10"/>') + '<span><b>전체 방송 기록</b><small>방송·전문가 기록을 표로 한눈에</small></span>' + IC.chev + '</button>' : '') + '<div class="bn-track" role="group" aria-label="' + esc(TABS.filter(function(x){ return x[0] === c.tab; })[0][1]) + ' 화면 고르기">' + S2.map(function(s, i){ return '<button type="button" data-seg="' + i + '"' + (i === c.seg ? ' aria-current="page"' : '') + '>' + esc(s[0]) + '</button>'; }).join('') + '</div>';
     } else { seg.hidden = true; seg.innerHTML = ''; }
     if (c.tab === 'home') drawPanel();
   }
@@ -498,7 +499,7 @@
   function mbSave(a){ try { localStorage.setItem(MB_KEY, JSON.stringify(a)); } catch (e) {} }
   function sbc(){ try { return window.__lnAuth && window.__lnAuth.sb; } catch (e) { return null; } }
   // 시세 계약 스위치(config.js LN_PX): 꺼져 있으면 종가를 읽지 않고, 회원이 직접 넣은 '지금 가격'으로 계산해요
-  function pxOK(){ try { return window.LN_PX === true || (window.top !== window && window.top.LN_PX === true); } catch (e) { return window.LN_PX === true; } }
+  function pxOK(){ var on; try { on = window.LN_PX === true || (window.top !== window && window.top.LN_PX === true); } catch (e) { on = window.LN_PX === true; } if (!on) return false; try { var t = window.top; if (typeof t.__lnPxOn === 'function') return t.__lnPxOn(); } catch (e) {} return on; }   // (12/9 ⑤0) 운영실 스위치도 같이 봐요
   function mbRet(x){ var c = pxOK() ? (MBQ.px[x.c] && MBQ.px[x.c].close) : x.now; return c && x.p ? { c: c, r: (c / x.p - 1) * 100 } : null; }
   function mbVal(x){
     var o = mbRet(x);
@@ -632,7 +633,7 @@
         var ep = sl.ep, xs = ep && ep.experts && ep.experts.length ? ep.experts.map(function(x){ return x.name; }).join(', ') : (sl.p.lineup_note || '');
         return '<button type="button" class="bn-soon" data-a="pBc" data-v="' + esc(sl.key) + '"><b>' + esc(sl.p.name) + '</b><span>' + WDN[A.wdOf(sl.date)] + ' ' + (+sl.date.slice(5, 7)) + '.' + (+sl.date.slice(8, 10)) + ' ' + esc(String(sl.p.air_time || '20:30').slice(0, 5)) + (xs ? ' · ' + esc(xs) : '') + '</span></button>';
       }).join('') + '</section>' : '');
-    return '<main class="t2 bn-bc2" style="padding-top:.25rem"><div class="bn-bc2-l"><button class="p-go" data-bn-go="tbl"><span>전체 추천 기록 · 표로 보기</span>' + svg('<path d="M9 6l6 6-6 6"/>') + '</button>' + left + foot.replace('</main>', '') + '</div><aside class="bn-bc2-r" aria-label="고른 종목 미리보기">' + bcPreview(A, rows[BCSEL]) + '</aside></main>';
+    return '<main class="t2 bn-bc2" style="padding-top:.25rem"><div class="bn-bc2-l"><button class="p-go" data-bn-go="tbl"><span>전체 방송 기록 · 표로 보기</span>' + svg('<path d="M9 6l6 6-6 6"/>') + '</button>' + left + foot.replace('</main>', '') + '</div><aside class="bn-bc2-r" aria-label="고른 종목 미리보기">' + bcPreview(A, rows[BCSEL]) + '</aside></main>';
   }
   // ---- (11/24) 방송종목 한 페이지: 이번 주 방송 → 지난 방송(접기·펴기) → 출연 전문가(옆으로 밀기)
   var FOLD = { bcall: false };
@@ -653,14 +654,14 @@
     return '<section class="t2-sec"><div class="t2-h" style="cursor:default">출연 전문가<span class="n">' + rk.length + '</span></div><p class="bn-wk-sub">적중률 순 · 옆으로 밀어서 더 보기</p>' +
       '<div class="bn-xs" role="list">' + rk.map(function(o){ var x = o.x, st = o.st;
         return '<button type="button" class="bn-x" role="listitem" data-a="expert" data-v="' + esc(x.id) + '">' + (w.avatar ? w.avatar(x) : '') + '<b>' + esc(x.name) + '</b>' +
-          '<span class="bn-x-h">' + (st.hitRate == null ? '판정 전' : '적중률 ' + Math.round(st.hitRate) + '%') + '</span><span class="bn-x-n">' + (st.judged ? '판정 ' + st.judged + '건' : '추천 ' + st.total + '건') + '</span></button>';
+          '<span class="bn-x-h">' + (st.hitRate == null ? '판정 전' : '적중률 ' + Math.round(st.hitRate) + '%') + '</span><span class="bn-x-n">' + (st.judged ? '판정 ' + st.judged + '건' : '기록 ' + st.total + '건') + '</span></button>';
       }).join('') + '</div>' +
       '<button class="p-go" data-bn-go="experts" style="margin-top:.75rem"><span>전문가 찾기 · 적중률 순위 전체</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></section>';
   }
   function screenWeek(){
     var K = wk(), CH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     var foot = bcPastSec(K) + bcExpertSec() + '<p class="t2-basis">SBS Biz 본방송에서 전문가가 직접 한 말과 가격을 정리해요. 사거나 팔라는 권유가 아니에요.</p></main>';
-    var allBtn = '<button class="p-go" data-bn-go="tbl"><span>전체 추천 기록 · 표로 보기</span>' + CH + '</button>';
+    var allBtn = '<button class="p-go" data-bn-go="tbl"><span>전체 방송 기록 · 표로 보기</span>' + CH + '</button>';
     if (!K || !K.lp.bc) return '<main class="t2" style="padding-top:.25rem">' + allBtn + '<section class="t2-sec"><p class="t2-empty">방송 정보를 불러오는 중이에요.</p></section>' + foot;
     var A = K.A, F = K.lp.bc, r = A.bcSlots(F, K.now);
     var done = r.past.filter(function(x){ return x.date >= K.mon && x.date <= K.sun; });
@@ -694,7 +695,7 @@
 
   // 예전 주소 별칭: #home · #bc · #my
   (function(){
-    var m = { home: ['ln', 'home'], bc: ['ln', 'bc'], broadcast: ['ln', 'bc'], my: ['ln', 'more'], tools: null, cm: null, ln: null };
+    var m = { home: ['ln', 'home'], bc: ['ln', 'bc'], broadcast: ['ln', 'bc'], my: ['ln', 'more'], news: ['ln', 'news'], tools: null, cm: null, ln: null };
     var a = INIT.split('/')[0];
     if (m[a]) { INIT = 'ln/' + m[a][1]; try { history.replaceState(null, '', '#ln' + (m[a][1] === 'home' ? '' : '/' + m[a][1])); } catch (e) {} SH.show(m[a][0], m[a][1]); }
   })();
@@ -741,7 +742,7 @@
     if (ts == null) h += '<p class="bn-empty">방송 정보를 불러오는 중이에요.</p>';
     else if (!ts.length) h += '<p class="bn-empty">이번 주는 아직 정리된 방송 종목이 없어요.</p>';
     else h += '<ol class="bn-list">' + ts.map(function(o, i){ var nw = Object.keys(o.who).length;
-      return '<li><button type="button" class="bn-row" data-bnp="stock" data-code="' + esc(o.code) + '" data-name="' + esc(o.name) + '"><span class="bn-rk">' + (i + 1) + '</span><span class="bn-nm"><b>' + esc(o.name) + '</b><span>' + (nw ? '전문가 ' + nw + '명' : '방송 종목') + '</span></span><span class="bn-ct">' + o.n + '번</span>' + CH + '</button></li>'; }).join('') + '</ol>';
+      return '<li><button type="button" class="bn-row" data-bnp="stock" data-code="' + esc(o.code) + '" data-name="' + esc(o.name) + '"><span class="bn-rk">' + (i + 1) + '</span><span class="bn-nm"><b>' + esc(o.name) + '</b><span>' + (nw ? '전문가 ' + nw + '명' : '방송 종목') + '</span></span><span class="bn-ct">' + o.n + '회</span>' + CH + '</button></li>'; }).join('') + '</ol>';
     h += '<button type="button" class="bn-more" data-bnp="bc">방송종목 보기' + CH + '</button></section>';
 
     var wn = watchNews();
@@ -855,7 +856,7 @@
   //      손을 떼기 전 몇십 ms라도 먼저 불러오게 해요. 주소(#tools 등)로 바로 들어오면 그 화면만 만들어요.
   function pre(id){ try { if (SH.mk && !(SH.F || {})[id]) SH.mk(id); } catch (e) {} }
   ['pointerdown', 'touchstart'].forEach(function(ev){
-    document.addEventListener(ev, function(e){ var b = e.target.closest && e.target.closest('[data-tab="note"],[data-tab="tools"],[data-tab="home"],[data-tab="bc"],[data-tab="my"]'); if (!b) return; var t = b.getAttribute('data-tab'); pre(t === 'note' ? 'note' : t === 'tools' ? 'tools' : 'ln'); }, { passive: true, capture: true });
+    document.addEventListener(ev, function(e){ var b = e.target.closest && e.target.closest('[data-tab="note"],[data-tab="news"],[data-tab="home"],[data-tab="bc"],[data-tab="my"]'); if (!b) return; var t = b.getAttribute('data-tab'); pre(t === 'note' ? 'note' : 'ln'); }, { passive: true, capture: true });
   });
 
   // ---- PC 휠 넘기기 (11/6): 왼쪽 메뉴 · 오른쪽 칸 위에서 굴려도, 그 칸이 더 내려갈 데가 없으면 가운데 화면이 움직여요
