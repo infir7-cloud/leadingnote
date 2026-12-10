@@ -325,9 +325,9 @@
     var days = [0, 1, 2, 3, 4].map(function (i) { return L.addD(mon, i); }).filter(function (d) { return L.eps().some(function (e) { return e.air_date === d; }); });
     var st = (me && me.stamps) || [];
     var cells = days.map(function (d) { var on = st.indexOf(d) > -1, fut = d > L.today(); return '<span class="p9-stamp' + (on ? ' on' : '') + (fut ? ' fut' : '') + '" aria-label="' + WD[L.wdOf(d)] + '요일 ' + (on ? '도장 찍음' : fut ? '아직' : '안 찍음') + '"><b>' + WD[L.wdOf(d)] + '</b><i>' + (on ? '✓' : '') + '</i></span>'; }).join('');
-    if (!li) return '<section class="p9-card"><div class="p9-h"><b>리딩이 출석 도장</b><small>이번 주</small></div><div class="p9-stamps">' + cells + '</div><p class="p9-note">방송 있는 날 들어오면 도장을 찍어요. 도장 1개 = 지난 회차 3일 더 열림 · 로그인하면 기록돼요.</p><button class="p9-btn p9-btn--kakao p9-btn--block" data-a="joinKakao">카카오로 로그인</button></section>';
+    if (!li) return '<section class="p9-card"><div class="p9-h"><b>리딩이 출석 도장</b><small>이번 주</small></div><div class="p9-stamps"' + (days.length && days.length < 5 ? ' style="grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))"' : '') + '>' + cells + '</div><p class="p9-note">방송 있는 날 들어오면 도장을 찍어요. 도장 1개 = 지난 회차 3일 더 열림 · 로그인하면 기록돼요.</p><button class="p9-btn p9-btn--kakao p9-btn--block" data-a="joinKakao">카카오로 로그인</button></section>';
     var vd = (me && me.view_days) || (f.view && f.view.days) || 7;
-    return '<section class="p9-card"><div class="p9-h"><b>리딩이 출석 도장</b><small>연속 ' + ((me && me.streak) || 0) + '일</small></div><div class="p9-stamps">' + cells + '</div>' +
+    return '<section class="p9-card"><div class="p9-h"><b>리딩이 출석 도장</b><small>연속 ' + ((me && me.streak) || 0) + '일</small></div><div class="p9-stamps"' + (days.length && days.length < 5 ? ' style="grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))"' : '') + '>' + cells + '</div>' +
       '<div class="p9-pinfo"><b>지난 회차 ' + vd + '일 열려 있어요</b><span>기본 7일 + 들어온 날 하루에 3일 · 최대 90일' + (me && me.today_added ? ' · 오늘 접속으로 3일 더 열렸어요' : '') + '</span></div>' +
       '<button class="p9-link" data-a="p9" data-v="howview">어떻게 늘어나나요' + IC.chev + '</button>' +
       '<p class="p9-note">금요일 저녁에 이번 주 히든 종목 결산이 노트에 올라와요.</p></section>';

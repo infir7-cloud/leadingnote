@@ -713,6 +713,13 @@
     var A = K.A, F = K.lp.bc, M = {};
     (F.episodes || []).forEach(function(e){
       if (!e.published || e.canceled || e.air_date < K.mon || e.air_date > K.today) return;
+      /* (12/10) 로그인 전 잠긴 회차는 picks 가 비고 mentions(종목명 · 횟수 · 전문가 id)만 와요 — 그걸로 셉니다 */
+      if (e.locked && Array.isArray(e.mentions) && !(e.picks || []).length) {
+        e.mentions.forEach(function(m){ var key = A.bcNorm(m.name); if (!key) return;
+          var o = M[key] || (M[key] = { name: m.name, code: m.code || '', n: 0, who: {} });
+          o.n += +m.n || 1; (m.xs || []).forEach(function(x){ if (x) o.who[x] = 1; }); if (!o.code && m.code) o.code = m.code; });
+        return;
+      }
       (e.picks || []).forEach(function(k){
         if (k.kind === 'secret' && !k.revealed) return;
         var key = A.bcNorm(k.stock_name); if (!key) return;

@@ -9,6 +9,7 @@
   var N = window.__lnNews = { rows: null, day: '', kind: '전체', err: null, at: 0 };
   var KINDS = ['전체', '특징주', '공시', '시황', '이번주'];
   var HOME_N = 4;
+  function tx(s){ return esc(s).replace(/%(?=[가-힣])/g, '%\u2060').replace(/([0-9원])(?=[대선])/g, '$1\u2060'); }   /* (12/10) 「12%대」가 「12%」/「대」로 끊기지 않게 */
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(c){ c = Number(c); return (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c).toFixed(2) + '%'; }
   function dayLbl(d){ var p = String(d || '').split('-'); if (p.length !== 3) return ''; var w = '일월화수목금토'.charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay()); return (+p[1]) + '.' + (+p[2]) + ' (' + w + ')'; }
@@ -104,7 +105,7 @@
     var th = (r.themes || []).map(function(t){ return '<a class="mn-th" href="' + esc(search(t + ' 관련주')) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>'; }).join('');
     return '<article class="mn-it">' +
       // 제목을 누르면 기사 원문 (11/26) · 종목은 이름을 눌러요 ('종목 보기' 버튼은 이름과 같은 일이라 뺐어요)
-      '<h3 class="mn-hd"><span class="mn-k">' + esc(r.kind) + '</span>' + (/^https?:\/\//.test(r.url || '') ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.headline) + IC.out + '</a>' : esc(r.headline)) + (bcTag ? '<span class="mn-bc">' + esc(bcTag) + '</span>' : '') + '</h3>' +
+      '<h3 class="mn-hd"><span class="mn-k">' + esc(r.kind) + '</span>' + (/^https?:\/\//.test(r.url || '') ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + tx(r.headline) + IC.out + '</a>' : tx(r.headline)) + (bcTag ? '<span class="mn-bc">' + esc(bcTag) + '</span>' : '') + '</h3>' +
       (names || chg ? '<div class="mn-st">' + names + chg + '</div>' : '') +
       // 부연 설명(요약)은 빼고 제목만 보여요
       '<div class="mn-ft"><span class="mn-src">' + esc(r.press) + '</span>' + th + '</div>' +
@@ -184,11 +185,11 @@
     var k = keyOf(r), on = !!SH.sel[k], st = Array.isArray(r.stocks) ? r.stocks : [];
     var nms = st.map(function(x){ if (x.c && !x.idx && /^[0-9A-Z]{6}$/.test(String(x.c))) return '<button type="button" class="nm" data-a="mnStock" data-v="' + esc(x.c) + '|' + esc(x.n || '') + '">' + esc(x.n) + '</button>'; return '<span class="nm">' + esc(x.n) + '</span>'; }).join('<span class="mn-dot">·</span>');
     var chg = pxOn() && r.chg != null && r.chg !== '' ? '<span class="mn-c ' + (Number(r.chg) >= 0 ? 'up' : 'down') + '">' + fmt(r.chg) + '</span>' : '';
-    var hd = /^https?:\/\//.test(r.url || '') ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.headline) + IC.out + '</a>' : esc(r.headline);
+    var hd = /^https?:\/\//.test(r.url || '') ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + tx(r.headline) + IC.out + '</a>' : tx(r.headline);
     return '<article class="ns-card' + (on ? ' on' : '') + '" data-k="' + esc(k) + '">' +
       '<label class="ns-ck"><input type="checkbox" data-mnsel="' + esc(k) + '"' + (on ? ' checked' : '') + ' aria-label="이 뉴스 고르기"></label>' +
       '<div class="ns-bd"><div class="ns-meta"><span class="mn-k">' + esc(r.kind) + '</span><span>' + esc(r.press || '') + '</span></div>' +
-      '<h3 class="mn-hd">' + hd + '</h3>' + (r.summary ? '<p class="ns-sum">' + esc(r.summary) + '</p>' : '') +
+      '<h3 class="mn-hd">' + hd + '</h3>' + (r.summary ? '<p class="ns-sum">' + tx(r.summary) + '</p>' : '') +
       (nms || chg ? '<div class="mn-st">' + nms + chg + '</div>' : '') + '</div></article>';
   }
   // ── (12/10) 히어로: 날짜 제목 → 지표 타일(미국·환율·원자재·유럽) → 주요 이슈 6 → 오늘 일정
@@ -219,8 +220,8 @@
     var L = pickIssues();
     return '<div class="hb-box"><b class="hb-bh">주요 이슈</b><ol class="hb-iss">' + L.map(function(r, i){
       var nm = names(r).slice(0, 2).join(' · ');
-      return '<li><span class="hb-no">' + (i + 1) + '</span><span class="hb-it"><a href="' + esc(/^https?:\/\//.test(r.url || '') ? r.url : '#') + '" target="_blank" rel="noopener noreferrer">' + esc(r.headline) + '</a>' +
-        (r.summary ? '<small>' + esc(firstSent(r.summary)) + '</small>' : '') + (nm ? '<em>' + esc(nm) + '</em>' : '') + '</span></li>';
+      return '<li><span class="hb-no">' + (i + 1) + '</span><span class="hb-it"><a href="' + esc(/^https?:\/\//.test(r.url || '') ? r.url : '#') + '" target="_blank" rel="noopener noreferrer">' + tx(r.headline) + '</a>' +
+        (r.summary ? '<small>' + tx(firstSent(r.summary)) + '</small>' : '') + (nm ? '<em>' + esc(nm) + '</em>' : '') + '</span></li>';
     }).join('') + '</ol></div>';
   }
   function schedHTML(){
@@ -232,7 +233,7 @@
   function heroHTML(){
     var tiles = tilesHTML(), iss = issuesHTML(), sch = schedHTML(); if (!tiles && !iss && !sch) return '';
     var tt = heroTitle(), cut = tt.indexOf(') ');
-    return '<section class="hb"><div class="hb-top"><span class="hb-date">' + esc(cut > 0 ? tt.slice(0, cut + 1) : '') + '</span><h2 class="hb-h">' + esc(cut > 0 ? tt.slice(cut + 2) : tt) + '</h2><p class="hb-lead">오늘 꼭 볼 지표 · 이슈 · 일정을 한 장에 모았어요</p></div>' + tiles + '<div class="hb-cols">' + iss + sch + '</div>' +
+    return '<section class="hb"><div class="hb-top"><span class="hb-date">' + esc(cut > 0 ? tt.slice(0, cut + 1) : '') + '</span><h2 class="hb-h">' + esc(cut > 0 ? tt.slice(cut + 2) : tt) + '</h2><p class="hb-lead">오늘 꼭 볼 지표 · 이슈 · 일정을 한 장에 모았어요</p></div>' + tiles + '<div class="hb-cols' + (iss && sch ? '' : ' one') + '">' + iss + sch + '</div>' +
       '<p class="hb-note">' + (tiles ? '지표는 전날 종가·현지 시각 기준이에요. ' : '') + '시장 상황에 따라 바뀔 수 있어요.</p>' +
       '<div class="hb-acts"><button type="button" class="ns-btn pri" data-a="hbImg">이미지로 받기</button><span>카톡·텔레그램 방에 그대로 올릴 수 있어요</span></div></section>';
   }
@@ -444,7 +445,7 @@
     '.hb-shh{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}.hb-shh b{font-size:1.0625rem}.hb-x{width:2.75rem;height:2.75rem;border:0;background:none;font-size:1.5rem;color:var(--ink);cursor:pointer}',
     '.hb-sh img{width:100%;border-radius:1rem;display:block;box-shadow:0 2px 10px rgba(0,0,0,.08)}',
     '.hb-shb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-top:.75rem}.hb-shb .ns-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 .5rem}',
-    '.cw-560 .hb-tiles{columns:3}.cw-680 .hb-cols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}',
+    '.cw-560 .hb-tiles{columns:3}.cw-680 .hb-cols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.cw-680 .hb-cols.one{grid-template-columns:minmax(0,1fr)}',
     '.cw-900 .hb-tiles{columns:4}',
     '.ns-head{font-size:.875rem;font-weight:700;color:var(--t2-acc-ink,var(--accent));margin:.1rem 0 .6rem}',
     '.ns-opt{display:flex;flex-wrap:wrap;gap:.5rem .9rem;align-items:center;margin:0 0 .75rem}',
