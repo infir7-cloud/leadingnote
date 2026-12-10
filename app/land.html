@@ -287,9 +287,6 @@ function pickRow(o, opt){
 var CUR = null;
 function vEp(e){
   var h = hdr() + '<div class="wrap"><div class="card"><p class="eyebrow">' + esc(e.p.channel || "SBS Biz") + " · " + dd(e.air_date) + " (" + dow(e.air_date) + ')</p><h1 class="h1">' + esc(e.p.name) + ' 종목 정리</h1><p class="sub">출연 전문가 ' + e.xs.length + "명</p></div>";
-  // (12/9 ⑦3) 잠긴 회차: 날짜 · 출연만 보이고, 종목은 방송 날 입장권 링크나 로그인(앱)에서 열려요 · 에러 화면 없음
-  var raw = (D.feed.episodes || []).filter(function(x){ return x.program_id === e.program_id && x.air_date === e.air_date; })[0];
-  if (raw && raw.locked) return h + '<section class="card"><h2 class="h2" style="margin:0 0 6px">방송 종목 ' + (raw.pick_count || 0) + '개</h2><p class="sub">방송 종목은 방송 날 열려요. 방송이 끝나면 오픈카톡방에 그날의 링크가 올라와요. 로그인하면 지난 회차도 볼 수 있어요.</p><a class="big-btn" style="margin-top:14px" href="app/index.html#ln/bc">리딩노트에서 보기</a></section>' + ((raw.hints || []).length ? '<section class="card"><p class="eyebrow">히든 종목</p>' + raw.hints.map(function(x){ return '<p class="sub"><b>힌트 ' + esc(x.hint) + (x.sector ? ' · ' + esc(x.sector) : '') + '</b></p>'; }).join('') + '<p class="sub">정답은 로그인하면 볼 수 있어요.</p></section>' : '') + '</div>';
   if (OP) h += opBox(e.code);
   e.xs.forEach(function(x, i){
     h += '<section class="card"><a class="exp-h" href="' + xHref(x.id) + '"><span class="ava">' + esc((x.name || "?").charAt(0)) + '</span><span class="nm"><b>' + esc(x.name) + "</b><small>종목 " + x.picks.length + '개 · 기록 보기</small></span><span class="chev">›</span></a>';
@@ -409,10 +406,7 @@ function render(){
 }
 function start(){
   var c = Q.get("c"); if (c) hit(c);
-  // (12/9 ⑦0) 노출 단계는 서버(bc_feed2)가 판단해요. 주소의 ?t= 입장권은 쿠키로 옮기고 주소창에서 지워요. 옛 서버면 bc_feed 그대로
-  var TK = Q.get("t"); try { if (TK) { document.cookie = "ln_t=" + encodeURIComponent(TK) + ";path=/;max-age=21600;samesite=lax;secure"; var u0 = new URL(location.href); u0.searchParams.delete("t"); history.replaceState(null, "", u0.pathname + u0.search + u0.hash); } else { var mk = document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/); TK = mk ? decodeURIComponent(mk[1]) : null; } } catch (e) {}
-  var feed2 = api("rpc/bc_feed2", { p_t: TK || null }).catch(function(){ return api("rpc/bc_feed", {}); });
-  Promise.all([feed2, api("ln_links?select=code,kind,k&limit=5000")]).then(function(r){
+  Promise.all([api("rpc/bc_feed", {}), api("ln_links?select=code,kind,k&limit=5000")]).then(function(r){
     D.feed = r[0] || {}; D.links = r[1] || [];
     var codes = {}; (D.feed.episodes || []).forEach(function(e){ (e.picks || []).forEach(function(k){ if (k.stock_code) codes[k.stock_code] = 1; }); });
     var list = window.LN_PX === true ? Object.keys(codes) : [], jobs = []; // 시세 계약 전에는 가격을 안 불러와요

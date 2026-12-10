@@ -1,9 +1,9 @@
 /* 리딩노트 · 더하기 (ln-theme.js가 불러와요. index.html은 고칠 필요 없어요)
    ① 성적표 카드 공유 + 링크로 바로 열기 + 가입 없이 둘러보기
    ② 오늘 전문가들이 많이 말한 종목 (장 마감 뒤 15:40 공개)
-   ③ 전체 방송 기록 표로 보기 (휴대폰 표 · PC 스프레드시트)
+   ③ 전체 추천 기록 표로 보기 (휴대폰 표 · PC 스프레드시트)
    ④ AI 요약: 종목 의견 흐름 · 전문가 한눈 요약 · 이야기방 놓친 대화 요약
-   ⑤ 한 줄 요약: 홈 · 전문가 목록/상세 · 종목 · 기록 하나하나 · 이야기방 (긴 글 대신 한 줄로 먼저)
+   ⑤ 한 줄 요약: 홈 · 전문가 목록/상세 · 종목 · 추천 하나하나 · 이야기방 (긴 글 대신 한 줄로 먼저)
    ⑥ 방송 속 고수 종목: 오늘 방송 예고 → 지금 방송 중 → 가장 최근 방송 순 (편성·출연자·종목은 운영실 '방송'에서 고쳐요)
    ⑦ 오늘의 5줄: 평일 아침 7:30, AI가 지난 24시간 경제 뉴스로 장 시작 전 핵심 이슈를 한 문장씩 정리 (서버 morning-brief · site_config 'daily_brief')
    ⑧ 데이터로 본 종목: 거래대금·상승률·거래량 급증·전문가 언급·관심 많은 종목 순위 (숫자 정렬만, AI가 고르지 않아요 · rank_feed)
@@ -16,7 +16,7 @@
   function sb(){ return window.__lnAuth && window.__lnAuth.sb; }
   function q(p){ return Promise.resolve(p).then(function(r){ return r || {}; }, function(e){ return { error: { message: String(e && e.message || e) } }; }); }
   // 시세 계약 스위치(config.js LN_PX): 꺼져 있으면 종가·순위 시세를 쓰지 않아요
-  function pxOK(){ var on; try { on = window.LN_PX === true || (window.top !== window && window.top.LN_PX === true); } catch (e) { on = window.LN_PX === true; } if (!on) return false; try { var t = window.top; if (typeof t.__lnPxOn === 'function') return t.__lnPxOn(); } catch (e) {} return on; }   // (12/9 ⑤0) 운영실 스위치도 같이 봐요
+  function pxOK(){ try { return window.LN_PX === true || (window.top !== window && window.top.LN_PX === true); } catch (e) { return window.LN_PX === true; } }
   function md(iso){ var d = new Date(new Date(iso).getTime() + 9 * 3600e3); return (d.getUTCMonth() + 1) + '.' + d.getUTCDate(); }
   function hm(iso){ var d = new Date(new Date(iso).getTime() + 9 * 3600e3); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
   function dayLbl(day){ var p = String(day || '').split('-'); return p.length === 3 ? (+p[1]) + '.' + (+p[2]) : ''; }
@@ -283,11 +283,11 @@
       var mx = [['구매', f.buy7], ['지켜보기', f.watch7], ['판매', f.sell7]].filter(function(x){ return x[1]; });
       if (mx.length) c.push('<span>최근 1주 의견 ' + mx.map(function(x){ return x[0] + ' <b>' + x[1] + '</b>'; }).join(' · ') + '</span>');
       if (f.buy7 && f.sell7) c.push('<span class="p-split">전문가 의견이 갈렸어요</span>');
-      /* ⑧9 금지어: 목표 가격은 보여주지 않아요 (12/9) */
+      if (f.tn >= 1 && f.tmin) c.push('<span>말한 목표 가격 <b>' + (f.tmin === f.tmax ? wonS(f.tmin) : wonS(f.tmin) + '~' + wonS(f.tmax)) + '원</b></span>');
       if (c.length) chips = '<div class="p-chips">' + c.join('') + '</div>';
     }
     return '<div class="p-ai"><div class="p-ai-h"><span class="p-badge' + (n.by === 'ai' ? '' : ' auto') + '">' + (n.by === 'ai' ? IC.spark + 'AI 요약' : '자동 요약') + '</span>' + esc(title) + '</div>' +
-      '<p>' + esc(n.body) + '</p>' + chips + '<p class="p-foot">' + (kind === 'stock' ? '최근 30일 전문가 기록' : '공개된 방송 기록') + ' 기준 · ' + md(n.made_at) + ' 정리 · 투자 권유가 아니에요</p></div>';
+      '<p>' + esc(n.body) + '</p>' + chips + '<p class="p-foot">' + (kind === 'stock' ? '최근 30일 전문가 기록' : '공개된 추천 기록') + ' 기준 · ' + md(n.made_at) + ' 정리 · 투자 권유가 아니에요</p></div>';
   }
 
   // ── 한 줄 요약 (AI가 쓴 한 줄이 있으면 그걸, 없으면 지금 기록으로 바로 만들어요)
@@ -314,13 +314,13 @@
     var ex = {}, hold = 0, wat = 0, done = 0, tg = [];
     L.forEach(function(a){ ex[a.L.expert] = 1; if (a.status === 'holding') { hold++; if (a.cur && a.cur.target) tg.push(a.cur.target); } else if (a.status === 'watch') wat++; else done++; });
     var mn = tg.length ? Math.min.apply(null, tg) : 0, mx = tg.length ? Math.max.apply(null, tg) : 0;
-    return { t: fit(['전문가 ' + Object.keys(ex).length + '명 기록', hold ? hold + '명 리딩 중' : wat ? wat + '명 지켜보는 중' : done ? '끝난 기록 ' + done + '건' : ''], 40), ai: false };
+    return { t: fit(['전문가 ' + Object.keys(ex).length + '명 기록', hold ? hold + '명 리딩 중' : wat ? wat + '명 지켜보는 중' : done ? '끝난 추천 ' + done + '건' : '', mn ? '말한 목표 ' + (mn === mx ? wonM(mn) : wonM(mn) + '~' + wonM(mx)) : ''], 40), ai: false };
   }
   function pctR(a, b){ return a && b ? pctS((a / b - 1) * 100) : ''; }
   function leadLine(a){
     var c = a.cur || {}, won = function(n){ return wonS(n) + '원'; };
     if (a.status === 'done') return won(c.buy) + '에 사서 ' + won(a.sell) + '에 팔아 ' + pctS(a.ret) + '로 끝났어요' + (a.hit ? ' · 목표 도달' : '');
-    if (a.status === 'holding') return won(c.buy) + ' 구매 의견 · ' + (c.target ? '목표 ' + wonM(c.target) + '(' + pctR(c.target, c.buy) + ')' : '목표 미정') + (c.stop ? ' · 손해 막는 ' + wonM(c.stop) + '(' + pctR(c.stop, c.buy) + ')' : '') + (a.unreal != null ? ' · 지금 ' + pctS(a.unreal) : '');
+    if (a.status === 'holding') return won(c.buy) + ' 구매 추천 · ' + (c.target ? '목표 ' + wonM(c.target) + '(' + pctR(c.target, c.buy) + ')' : '목표 미정') + (c.stop ? ' · 손해 막는 ' + wonM(c.stop) + '(' + pctR(c.stop, c.buy) + ')' : '') + (a.unreal != null ? ' · 지금 ' + pctS(a.unreal) : '');
     var tx = a.lastLead && a.lastLead.e && a.lastLead.e.text ? String(a.lastLead.e.text) : '';
     return '지켜보는 중' + (tx ? ' · "' + (tx.length > 28 ? tx.slice(0, 28) + '…' : tx) + '"' : '');
   }
@@ -333,7 +333,7 @@
     if (!use.length) return null;
     var by = {}; use.forEach(function(e){ (by[e.code] = by[e.code] || {})[e.ex] = 1; });
     var top = Object.keys(by).sort(function(a, b){ return Object.keys(by[b]).length - Object.keys(by[a]).length; })[0], nm = (w.STOCKS[top] || {}).name || top, nx = Object.keys(by[top]).length;
-    return { t: (td.length ? '오늘' : '최근 7일') + ' 전문가 기록 ' + use.length + '건' + (nx > 1 ? ' · ' + nm + '에 ' + nx + '명이 모였어요' : ' · 가장 최근은 ' + nm), ai: false };
+    return { t: (td.length ? '오늘' : '최근 7일') + ' 전문가 추천 ' + use.length + '건' + (nx > 1 ? ' · ' + nm + '에 ' + nx + '명이 모였어요' : ' · 가장 최근은 ' + nm), ai: false };
   }
   function oneCard(L, kind, key, cls){
     if (!L || !L.t) return '';
@@ -471,7 +471,7 @@
   function bcRow(sl){
     var ep = sl.ep, pk = ep && ep.published ? ep.picks || [] : [], who = lineup(sl), st = epStat(ep);
     var chipsH = pk.length ? pkChips(pk, 4) : '<span class="wait">' + (ep && ep.published ? '이 회차에 정리된 종목이 없어요' : '방송에서 나온 종목을 정리하는 중이에요') + '</span>';
-    var sum = st.avg != null ? '<span class="sum">기록 ' + st.nr + '종목 평균 <b class="' + tone(st.avg) + '">' + pctS(st.avg) + '</b></span>' : '';
+    var sum = st.avg != null ? '<span class="sum">추천 ' + st.nr + '종목 평균 <b class="' + tone(st.avg) + '">' + pctS(st.avg) + '</b></span>' : '';
     return '<div class="p-bc"><button class="p-bc-main" data-a="pBc" data-v="' + esc(sl.key) + '"><span class="h"><b>' + esc(sl.p.name) + '</b><small>' + dLbl(sl.date) + ' ' + hmK(sl.start) + '</small></span>' +
       (who ? '<span class="who">' + esc(who) + '</span>' : '') + chipsH + sum + '</button>' + bcBtns(sl) + '</div>';
   }
@@ -482,7 +482,7 @@
     var today = ymdOf(now), yday = ymdOf(kstMs(today) - 864e5);
     var when = sl.date === today ? '오늘 방송' : sl.date === yday ? '어제 방송' : dLbl(sl.date) + ' 방송';
     var vu = ep && ep.published ? ep.video_url : '';
-    var sum = st.avg != null ? '<span class="sum">기록 ' + st.nr + '종목 평균 <b class="' + tone(st.avg) + '">' + pctS(st.avg) + '</b></span>' : '';
+    var sum = st.avg != null ? '<span class="sum">추천 ' + st.nr + '종목 평균 <b class="' + tone(st.avg) + '">' + pctS(st.avg) + '</b></span>' : '';
     var play = vu ? '<a class="p-rp-play" href="' + esc(vu) + '" target="_blank" rel="noopener noreferrer">' + PLAY + '유튜브로 다시 보기</a>' : '<button class="p-rp-play" disabled>다시 보기 영상 준비 중이에요</button>';
     return '<div class="p-rp"><button class="p-bc-main" data-a="pBc" data-v="' + esc(sl.key) + '"><span class="p-rp-st">' + PLAY + when + ' 다시 보기</span>' +
       '<b class="t">' + esc(sl.p.channel || '') + ' ' + esc(sl.p.name) + '</b><span class="s">' + dLbl(sl.date) + ' ' + hmK(sl.start) + ' 본방송' + (who ? ' · ' + esc(who) : '') + '</span>' + sum + '</button>' +
@@ -494,7 +494,7 @@
     var now = nowK(), r = bcSlots(X.bc, now); X.bcSig = bcSig(r);
     if (!r.past.length) return '';
     return '<section class="t2-sec"><div class="t2-h" style="cursor:default">방송 속 고수 종목</div>' + bcReplayCard(r.past[0], now) + r.past.slice(1, 3).map(bcRow).join('') +
-      '<button class="p-go" data-a="pBcAll" style="margin:.5rem 0 0;background:var(--raise)"><span>지난 방송 · 출연 전문가 · 방송 종목 모두 보기</span>' + IC.chev + '</button>' +
+      '<button class="p-go" data-a="pBcAll" style="margin:.5rem 0 0;background:var(--raise)"><span>지난 방송 · 출연 전문가 · 추천 종목 모두 보기</span>' + IC.chev + '</button>' +
       '<p class="p-disc">SBS Biz 본방송에서 전문가가 직접 한 말과 가격을 원본 영상과 함께 정리해요. 수익률은 방송에서 말한 매수가 기준이에요. 사거나 팔라는 권유가 아니에요.</p></section>';
   }
   // B안 메뉴(shell-b.js)의 '이번 주 방송' 화면과 PC 오른쪽 칸이 같이 써요
@@ -519,7 +519,7 @@
     var badge = r ? '<span class="rt ' + tone(r.v) + '"><small>' + (r.done ? '매도 수익률' : '지금 수익률') + '</small>' + pctS(r.v) + '</span>' : '';
     return '<div class="p-pick' + (k.kind === 'secret' ? ' hid' : '') + '">' + who + '<div class="top"><span class="kd' + (k.kind === 'secret' ? ' hd' : '') + '">' + (k.kind === 'secret' ? IC.lock + '히든주' : esc(lbl)) + '</span>' + badge + '</div>' +
       '<b class="stk">' + stock + '</b>' + (px.length ? '<div class="px">' + px.join('') + '</div>' : '') +
-      '<small class="dt">' + (k.pick_date ? (+String(k.pick_date).slice(5, 7)) + '.' + (+String(k.pick_date).slice(8, 10)) + ' 방송 기록' : '') + (k.sell && k.sell_date ? ' · ' + (+String(k.sell_date).slice(5, 7)) + '.' + (+String(k.sell_date).slice(8, 10)) + ' 매도' : '') + (r && !r.done && r.asOf ? ' · ' + (+String(r.asOf).slice(5, 7)) + '.' + (+String(r.asOf).slice(8, 10)) + ' 종가 기준' : '') + '</small>' +
+      '<small class="dt">' + (k.pick_date ? (+String(k.pick_date).slice(5, 7)) + '.' + (+String(k.pick_date).slice(8, 10)) + ' 방송 추천' : '') + (k.sell && k.sell_date ? ' · ' + (+String(k.sell_date).slice(5, 7)) + '.' + (+String(k.sell_date).slice(8, 10)) + ' 매도' : '') + (r && !r.done && r.asOf ? ' · ' + (+String(r.asOf).slice(5, 7)) + '.' + (+String(r.asOf).slice(8, 10)) + ' 종가 기준' : '') + '</small>' +
       (k.quote ? '<q>"' + esc(k.quote) + '"</q>' : '') +
       (ep && ep.video_url ? '<a class="p-yt" href="' + esc(ytAt(ep.video_url, k.ts)) + '" target="_blank" rel="noopener noreferrer">' + PLAY + (k.ts ? esc(k.ts) + '부터 영상 보기' : '방송 영상 보기') + '</a>' : '') + '</div>';
   }
@@ -534,10 +534,10 @@
     var head = '<section class="t2-sec" style="padding-top:1.25rem"><p style="font-size:.9375rem;color:var(--ink2)">' + esc(sl.p.channel || '') + ' · ' + dLbl(sl.date) + ' ' + hmK(sl.start) + (sl.state === 'soon' ? ' 방송 예정' : sl.state === 'live' ? ' · 지금 방송 중' : '') + '</p>' +
       '<h2 style="font-size:1.75rem;font-weight:800;letter-spacing:-.03em;margin-top:.1rem">' + esc(sl.p.name) + '</h2>' + chips + bcBtns(sl) +
       (ep && ep.published && ep.video_url ? '<a class="p-yt2" href="' + esc(ep.video_url) + '" target="_blank" rel="noopener noreferrer">' + PLAY + '유튜브로 다시 보기</a>' : '') +
-      (st.avg != null ? '<div class="p-kv"><div><span>방송 종목</span><b>' + st.n + '개</b></div><div><span>방송일 이후 평균</span><b class="' + tone(st.avg) + '">' + pctS(st.avg) + '</b></div><div><span>공개 대기</span><b>' + st.lock + '개</b></div></div><p class="t2-basis2" style="padding:.25rem 0 .5rem">방송에서 말한 매수가 기준 · 수익률이 계산된 ' + st.nr + '종목 평균이에요</p>' : '') + '</section>';
+      (st.avg != null ? '<div class="p-kv"><div><span>추천 종목</span><b>' + st.n + '개</b></div><div><span>방송일 이후 평균</span><b class="' + tone(st.avg) + '">' + pctS(st.avg) + '</b></div><div><span>공개 대기</span><b>' + st.lock + '개</b></div></div><p class="t2-basis2" style="padding:.25rem 0 .5rem">방송에서 말한 매수가 기준 · 수익률이 계산된 ' + st.nr + '종목 평균이에요</p>' : '') + '</section>';
     var body;
     var pre = sl.state !== 'done' && pk.length ? '<p class="p-pre">' + (sl.state === 'soon' ? '방송 전에 미리 알려진 종목이에요' : '지금 방송 중 · 미리 알려진 종목이에요') + '</p>' : '';
-    if (sl.state !== 'done' && !pk.length) body = '<section class="t2-sec"><p class="t2-empty">' + (sl.state === 'soon' ? (sl.date === ymdOf(now) ? '오늘 ' : dLbl(sl.date) + ' ') + hmK(sl.start) + '에 방송해요' + (sl.date === ymdOf(now) ? ' (' + leftTxt(sl.start - now) + ' 남았어요)' : '') + '.<br>' : '지금 방송 중이에요.<br>') + '방송이 끝나면 전문가별 방송 종목과 가격을 정리해서 보여 드려요.</p></section>';
+    if (sl.state !== 'done' && !pk.length) body = '<section class="t2-sec"><p class="t2-empty">' + (sl.state === 'soon' ? (sl.date === ymdOf(now) ? '오늘 ' : dLbl(sl.date) + ' ') + hmK(sl.start) + '에 방송해요' + (sl.date === ymdOf(now) ? ' (' + leftTxt(sl.start - now) + ' 남았어요)' : '') + '.<br>' : '지금 방송 중이에요.<br>') + '방송이 끝나면 전문가별 추천 종목과 가격을 정리해서 보여 드려요.</p></section>';
     else if (!pk.length) body = '<section class="t2-sec"><p class="t2-empty">' + (ep && ep.published ? '이 회차에 정리된 종목이 없어요.' : '방송에서 나온 종목을 정리하는 중이에요.<br>정리되면 여기에 보여 드려요.') + '</p></section>';
     else {
       var groups = [], gi = {};
@@ -567,7 +567,7 @@
     var chipsP = '<div class="p-tchips" role="group" aria-label="프로그램">' + [['', '전체']].concat((F.programs || []).map(function(p){ return [p.id, p.name]; })).map(function(c){ return '<button data-a="pBcAllPg" data-v="' + esc(c[0]) + '" aria-pressed="' + (f.pg === c[0]) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>';
     var exSel = '<div class="p-tsel"><select data-pba="ex" aria-label="전문가"><option value="">전체 전문가</option>' + Object.keys(exNames).sort(function(a, b){ return exNames[a] < exNames[b] ? -1 : 1; }).map(function(k){ return '<option value="' + esc(k) + '"' + (f.ex === k ? ' selected' : '') + '>' + esc(exNames[k]) + '</option>'; }).join('') + '</select></div>';
     var h = '<main class="t2" style="padding-top:.25rem"><div class="p-tbar">' + chipsP + exSel + '</div>' +
-      '<div class="p-kv"><div><span>방송</span><b>' + L.length + '회</b></div><div><span>방송 종목</span><b>' + all.length + '개</b></div><div><span>평균 수익률</span><b class="' + (avg == null ? '' : tone(avg)) + '">' + (avg == null ? '-' : pctS(avg)) + '</b></div></div>' +
+      '<div class="p-kv"><div><span>방송</span><b>' + L.length + '회</b></div><div><span>추천 종목</span><b>' + all.length + '개</b></div><div><span>평균 수익률</span><b class="' + (avg == null ? '' : tone(avg)) + '">' + (avg == null ? '-' : pctS(avg)) + '</b></div></div>' +
       '<p class="t2-basis2" style="padding:.25rem 0 .75rem">방송에서 말한 매수가 기준 · 수익률이 계산된 ' + rs.length + '종목 평균이에요</p>';
     if (!L.length) return h + '<section class="t2-sec"><p class="t2-empty">조건에 맞는 지난 방송이 없어요.</p></section></main>';
     var groups = [], gi = {};
@@ -588,7 +588,7 @@
     return '<div class="p-lead"><b>' + esc(nameOnly(x.name)) + ' 님의 다음 방송 정리, 놓치지 않게 받아 볼까요?</b><span>' + (fans > 0 ? fans.toLocaleString('ko-KR') + '명이 받고 있어요 · ' : '') + '방송이 끝나면 이 전문가의 종목과 가격을 정리해 알려 드려요</span>' +
       '<button class="p-btn' + (window.__pW && window.__pW.P && window.__pW.P.member ? '' : ' p-kk') + '" data-a="pBcFollow" data-v="' + esc(x.id) + '">' + (window.__pW && window.__pW.P && window.__pW.P.member ? '관심 전문가로 받기' : '카카오로 3초 가입하고 받기') + '</button></div>';
   }
-  // 전문가 홈: 방송 종목 모아 보기
+  // 전문가 홈: 방송 추천 종목 모아 보기
   function expertBc(w, id){
     if (!X.bc) return '';
     var x = w.expertById(id); if (!x) return '';
@@ -600,8 +600,8 @@
     if (!rows.length && !apps) return '';
     var rs = rows.map(function(r){ return pickRet(r.k); }).filter(Boolean), avg = rs.length ? rs.reduce(function(s, r){ return s + r.v; }, 0) / rs.length : null;
     rows.sort(function(a, b){ return String(b.ep.air_date) < String(a.ep.air_date) ? -1 : String(b.ep.air_date) > String(a.ep.air_date) ? 1 : pkRank(a.k) - pkRank(b.k); });
-    return '<section class="t2-sec"><div class="t2-h" style="cursor:default">방송 종목<span class="n">' + rows.length + '</span></div>' +
-      '<div class="p-kv" style="margin-top:.25rem"><div><span>방송 출연</span><b>' + Math.max(apps, 1) + '회</b></div><div><span>방송 종목</span><b>' + rows.length + '개</b></div><div><span>방송일 이후 평균</span><b class="' + (avg == null ? '' : tone(avg)) + '">' + (avg == null ? '-' : pctS(avg)) + '</b></div></div>' +
+    return '<section class="t2-sec"><div class="t2-h" style="cursor:default">방송 추천 종목<span class="n">' + rows.length + '</span></div>' +
+      '<div class="p-kv" style="margin-top:.25rem"><div><span>방송 출연</span><b>' + Math.max(apps, 1) + '회</b></div><div><span>추천 종목</span><b>' + rows.length + '개</b></div><div><span>방송일 이후 평균</span><b class="' + (avg == null ? '' : tone(avg)) + '">' + (avg == null ? '-' : pctS(avg)) + '</b></div></div>' +
       rows.slice(0, 12).map(function(r){ var key = r.ep.program_id + '|' + r.ep.air_date;
         return '<div class="p-bcx"><button class="p-bcx-h" data-a="pBc" data-v="' + esc(key) + '">' + esc(r.p.name) + ' · ' + dLbl(String(r.ep.air_date)) + IC.chev + '</button>' + pickCard(r.k, r.ep, w) + '</div>'; }).join('') +
       '<p class="p-disc">방송에서 말한 매수가 기준이에요. 사거나 팔라는 권유가 아니에요.</p></section>';
@@ -639,13 +639,13 @@
 
   // ── ? 설명 문구 (기본값 · 운영실 '설명 문구'에서 바꾼 값이 있으면 그걸 써요)
   var HELP = {
-    '적중률': '판매로 끝난 기록 중, 구매 가격보다 높게 판매한 비율이에요. 아직 진행 중인 기록은 세지 않아요.',
-    '따라수익': '말한 대로 사고팔았다면 얻었을 수익률을 단순히 더한 값이에요(복리 아님).',
-    '주간 성적': '그 주(월~금)에 판매로 끝난 기록만 모아 계산해요. 한 주 성적은 운도 크게 작용하니 통산 성적을 함께 보세요.',
-    '통산 아쉬운 기록': '지금까지 기록을 그대로 따랐을 때 수익이 가장 낮았던 전문가예요. 기록일 뿐 평가가 아니에요.',
-    '지금 수익률': '말한 매수 가격과 가장 최근 종가를 비교한 수익률이에요. 아직 팔지 않은 기록이에요.',
+    '적중률': '판매로 끝난 추천 중, 구매 가격보다 높게 판매한 비율이에요. 아직 진행 중인 추천은 세지 않아요.',
+    '따라수익': '추천대로 사고팔았다면 얻었을 수익률을 단순히 더한 값이에요(복리 아님).',
+    '주간 성적': '그 주(월~금)에 판매로 끝난 추천만 모아 계산해요. 한 주 성적은 운도 크게 작용하니 통산 성적을 함께 보세요.',
+    '통산 아쉬운 기록': '지금까지 추천을 그대로 따랐을 때 수익이 가장 낮았던 전문가예요. 기록일 뿐 평가가 아니에요.',
+    '지금 수익률': '말한 매수 가격과 가장 최근 종가를 비교한 수익률이에요. 아직 팔지 않은 추천이에요.',
     '매도 수익률': '말한 매수 가격과 매도 가격으로 계산한 수익률이에요.',
-    '방송일 이후 평균': '이 전문가가 방송에서 언급한 종목들의, 방송에서 말한 매수 가격 대비 수익률 평균이에요.',
+    '방송일 이후 평균': '이 전문가가 방송에서 추천한 종목들의, 방송에서 말한 매수 가격 대비 수익률 평균이에요.',
     '히든주': '방송에서 종목 이름을 가리고 소개한 종목이에요(고수외전 히든관심주 · 투자앵글 시선고정주 등). 공개되면 종목과 가격을 바로 정리해 드려요.',
     '오늘의 5줄': 'AI가 평일 아침 7시 30분, 지난 24시간 경제 뉴스 제목을 읽고 장 시작 전에 알아둘 이슈를 한 문장씩 골라요. 틀릴 수 있으니 원문 기사도 함께 확인해 주세요.',
     '오늘의 언급 종목': '전문가들이 공개 채널·방송에서 그날 말한 종목을 센 순위예요. 장 마감 뒤 15:40에 정리돼요.',
@@ -774,7 +774,7 @@
     var m = it.mix || {};
     var says = (it.says || []).map(function(s){
       var px = [];
-      if (s.buy) px.push('구매 ' + wonS(s.buy)); if (s.stop) px.push('손해 막는 ' + wonS(s.stop)); if (s.sell) px.push('판매 ' + wonS(s.sell));
+      if (s.buy) px.push('구매 ' + wonS(s.buy)); if (s.target) px.push('목표 ' + wonS(s.target)); if (s.stop) px.push('손해 막는 ' + wonS(s.stop)); if (s.sell) px.push('판매 ' + wonS(s.sell));
       return '<div class="p-tl ' + esc(s.t) + '"><i></i><small>' + hm(s.at) + ' · <b style="color:var(--ink)">' + esc(s.xname) + '</b></small><b>' + esc(TL[s.t] || '조언') + (s.via === 'ai' ? '<span class="p-aitag">AI 분류 · 검수 전</span>' : '') + '</b>' +
         (px.length ? '<p>' + px.join(' · ') + '</p>' : '') + (s.text ? '<p>"' + esc(s.text) + '"' + (s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">원문</a>' : '') + '</p>' : (s.url ? '<p><a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">원문 보기</a></p>' : '')) + '</div>';
     }).join('');
@@ -852,7 +852,7 @@
         '<td class="n">' + (r.t === 'sell' ? resultCell(r) + ' <span class="mut">(' + wonS(r.sell) + ')</span>' : resultCell(r)) + '</td><td>' + (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.src || '원문') + '</a>' : esc(r.src)) + '</td></tr>';
     }).join('');
     X.tbl = R;
-    return '<div class="p-ss"><div class="p-ss-tool"><b style="margin-right:.5rem;font-size:1rem">전체 방송 기록 · 표로 보기</b>' + exSel + daySel +
+    return '<div class="p-ss"><div class="p-ss-tool"><b style="margin-right:.5rem;font-size:1rem">전체 추천 기록 · 표로 보기</b>' + exSel + daySel +
       '<select data-pt="t" aria-label="구분">' + types.map(function(t){ return '<option value="' + t[0] + '"' + (f.t === t[0] ? ' selected' : '') + '>구분: ' + t[1] + '</option>'; }).join('') + '</select>' +
       '<span class="sp"></span><button class="p-sumbtn" data-sw="close" style="background:var(--raise);color:var(--ink)">카드 화면으로</button></div>' +
       '<div class="p-ss-fx"><span class="cell" id="p-cell">C2</span><span class="fx">fx</span><span class="txt" id="p-fx">' + (R[0] ? esc(R[0].name + ' · ' + R[0].ex + (R[0].text ? ' "' + R[0].text + '"' : '')) : '이 조건에 맞는 기록이 없어요') + '</span></div>' +
@@ -867,7 +867,7 @@
   function openSheetWin(w){
     var d = document, old = d.getElementById('p-sw'); if (old) old.remove();
     if (!d.getElementById('p-css-top')) { var st = d.createElement('style'); st.id = 'p-css-top'; st.textContent = CSS + '\n' + SW_CSS; d.head.appendChild(st); }
-    var box = d.createElement('div'); box.id = 'p-sw'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '전체 방송 기록 표');
+    var box = d.createElement('div'); box.id = 'p-sw'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '전체 추천 기록 표');
     var draw = function(){ box.innerHTML = sheetHTML(w); };
     draw(); d.body.appendChild(box); d.body.style.overflow = 'hidden';
     var close = function(){ box.remove(); d.body.style.overflow = ''; d.removeEventListener('keydown', esc2); };
@@ -911,15 +911,15 @@
     var nm = d.name, fs = 92; c.font = '800 ' + fs + 'px ' + F; while (c.measureText(nm).width > W - 160 && fs > 50) { fs -= 4; c.font = '800 ' + fs + 'px ' + F; }
     c.fillText(nm, 80, 300);
     c.fillStyle = 'rgba(255,255,255,.78)'; c.font = '600 40px ' + F;
-    c.fillText((d.style ? d.style + ' 매매 · ' : '') + (d.full ? '최근 끝난 기록 10건' : '공개 방송 기록 모아보기'), 80, 370);
+    c.fillText((d.style ? d.style + ' 매매 · ' : '') + (d.full ? '최근 끝난 추천 10건' : '공개 추천 기록 모아보기'), 80, 370);
     if (d.full) {
       d.dots.forEach(function(h, i){ var cx = 104 + i * 74, cy = 470; c.beginPath(); c.arc(cx, cy, 24, 0, Math.PI * 2); if (h) { c.fillStyle = '#FFE27A'; c.fill(); } else { c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,.75)'; c.stroke(); } });
       c.font = '800 96px ' + F; c.fillStyle = '#fff'; var a1 = '10건 중 ', a2 = d.wins + '건', a3 = ' 수익';
       var x0 = 80; c.fillText(a1, x0, 640); x0 += c.measureText(a1).width; c.fillStyle = '#FFE27A'; c.fillText(a2, x0, 640); x0 += c.measureText(a2).width; c.fillStyle = '#fff'; c.fillText(a3, x0, 640);
-      c.font = '600 40px ' + F; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('판매까지 끝난 기록 ' + d.total + '건 평균 수익률 ' + pctS(d.avg), 80, 720);
+      c.font = '600 40px ' + F; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('판매까지 끝난 추천 ' + d.total + '건 평균 수익률 ' + pctS(d.avg), 80, 720);
     } else {
-      c.font = '800 88px ' + F; c.fillStyle = '#fff'; c.fillText('끝난 기록 ' + d.total + '건', 80, 560); c.fillText('리딩 중 ' + d.active + '건', 80, 670);
-      c.font = '600 38px ' + F; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText('성적은 끝난 기록이 10건을 넘으면 보여 드려요', 80, 750);
+      c.font = '800 88px ' + F; c.fillStyle = '#fff'; c.fillText('끝난 추천 ' + d.total + '건', 80, 560); c.fillText('리딩 중 ' + d.active + '건', 80, 670);
+      c.font = '600 38px ' + F; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText('성적은 끝난 추천이 10건을 넘으면 보여 드려요', 80, 750);
     }
     c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(80, 860, W - 160, 2);
     c.font = '600 34px ' + F; c.fillStyle = 'rgba(255,255,255,.9)'; c.fillText('리딩노트에서 날짜별 기록 보기', 80, 930);
@@ -929,8 +929,8 @@
   function openCard(w, d, id){
     closeSheet(d);
     var cd = cardData(w, id), cv = d.createElement('canvas');
-    var lnk = link('x-' + id), line = cd.full ? '최근 끝난 기록 10건 중 ' + cd.wins + '건 수익' : '끝난 기록 ' + cd.total + '건 · 리딩 중 ' + cd.active + '건';
-    var text = '[리딩노트] ' + cd.name + ' 방송 기록\n' + line + '\n날짜별 기록 보기 ▶ ' + lnk;
+    var lnk = link('x-' + id), line = cd.full ? '최근 끝난 추천 10건 중 ' + cd.wins + '건 수익' : '끝난 추천 ' + cd.total + '건 · 리딩 중 ' + cd.active + '건';
+    var text = '[리딩노트] ' + cd.name + ' 추천 기록\n' + line + '\n날짜별 기록 보기 ▶ ' + lnk;
     var canShare = !!(w.navigator.share);
     var sc = d.createElement('div'); sc.className = 'p-scrim'; sc.id = 'p-scrim';
     sc.innerHTML = '<div class="p-sheet" role="dialog" aria-modal="true" aria-label="성적표 카드 공유"><div class="p-grab"></div><div class="p-sh"><b>이 성적표를 보내 볼까요?</b><button data-p="close" aria-label="닫기">' + IC.x + '</button></div>' +
@@ -952,7 +952,7 @@
         if (a === 'save') { var u = blob ? w.URL.createObjectURL(blob) : cv.toDataURL('image/png'), l = d.createElement('a'); l.href = u; l.download = fname; d.body.appendChild(l); l.click(); l.remove(); try { w.toast('이미지를 저장했어요'); } catch (e) {} return; }
         if (a === 'share') {
           var file = null; try { file = blob ? new w.File([blob], fname, { type: 'image/png' }) : null; } catch (e) {}
-          var data = { title: cd.name + ' 방송 기록', text: text };
+          var data = { title: cd.name + ' 추천 기록', text: text };
           if (file && w.navigator.canShare && w.navigator.canShare({ files: [file] })) data.files = [file]; else data.url = lnk;
           w.navigator.share(data).catch(function(){});
         }
@@ -986,11 +986,11 @@
     w.__p = true; window.__pW = w; if (X.xt) w.XT = X.xt;
     var A = w.A, S = w.S, P = w.P;
     var st = d.createElement('style'); st.id = 'p-css'; st.textContent = CSS; d.head.appendChild(st);
-    try { w.VIEW_TITLE.ptable = '전체 방송 기록'; w.VIEW_TITLE.pmention = '오늘의 언급 종목'; w.VIEW_TITLE.pbc = '방송 속 고수 종목'; w.VIEW_TITLE.pbcall = '지난 방송 모아 보기'; } catch (e) {}
+    try { w.VIEW_TITLE.ptable = '전체 추천 기록'; w.VIEW_TITLE.pmention = '오늘의 언급 종목'; w.VIEW_TITLE.pbc = '방송 속 고수 종목'; w.VIEW_TITLE.pbcall = '지난 방송 모아 보기'; } catch (e) {}
     // 공유 링크: 예전 임시 주소 대신 이 사이트 주소
     w.linkOf = function(tok){ return link(tok); };
-    var guest = function(){ return P.member ? '' : '<div class="p-guest"><span>가입하면 지난 회차 종목도 볼 수 있어요</span><button data-a="join">3초 가입</button></div>'; };
-    var joinCard = function(){ return P.member ? '' : '<div class="p-join"><b>이 전문가가 새 기록을 하면 알려 드릴까요?</b><span>관심 전문가 · 관심종목 · 이야기 남기기만 가입이 필요해요</span><button class="p-btn" data-a="join">카카오로 3초 가입</button></div>'; };
+    var guest = function(){ return P.member ? '' : '<div class="p-guest"><span>가입 없이 모두 볼 수 있어요</span><button data-a="join">3초 가입</button></div>'; };
+    var joinCard = function(){ return P.member ? '' : '<div class="p-join"><b>이 전문가가 새 추천을 하면 알려 드릴까요?</b><span>관심 전문가 · 관심종목 · 이야기 남기기만 가입이 필요해요</span><button class="p-btn" data-a="join">카카오로 3초 가입</button></div>'; };
     // (11/22) 화면 자리(LN.slot)에 등록해요. 예전에는 다 그린 화면 글자에서 '<nav class="t2-sc4"' 같은 표시를 찾아 끼웠어요.
     var LN = w.LN;
     // 홈 순서: 오늘의 5줄 → 바로가기 → 방송 속 고수종목 → 삼전닉스 인사 → 한 줄 요약 → 언급 종목 → 데이터로 본 종목 → … → 표로 보기
@@ -999,7 +999,7 @@
     LN.slot('home.afterHero', function(){ var hl = homeLine(w); return hl ? oneCard(hl, null, null, 'hm') : ''; }, { id: 'plus.one', order: 10 });
     LN.slot('home.afterHero', function(){ return mentionsHome(); }, { id: 'plus.mention', order: 20 });
     LN.slot('home.afterHero', function(){ return rankHome(w); }, { id: 'plus.rank', order: 30 });
-    LN.slot('home.beforeBasis', function(){ return '<button class="p-go" data-a="pTable"><span>' + IC.grid + '전체 방송 기록 · 표로 보기</span>' + IC.chev + '</button>'; }, { id: 'plus.table', order: 10 });
+    LN.slot('home.beforeBasis', function(){ return '<button class="p-go" data-a="pTable"><span>' + IC.grid + '전체 추천 기록 · 표로 보기</span>' + IC.chev + '</button>'; }, { id: 'plus.table', order: 10 });
     // 전문가: 가입 안내(맨 위) · 한 줄 요약(성적 칸 위) · 방송 기록 + 알림 안내(맺음말 위)
     LN.slot('expert.top', function(){ return guest(); }, { id: 'plus.guest', order: 10 });
     LN.slot('expert.beforeStats', function(id){ return oneCard(expertLine(w, id), 'expert', id); }, { id: 'plus.one', order: 10 });
@@ -1008,7 +1008,7 @@
     LN.slot('stock.top', function(){ return P.member ? '' : '<div class="gx" style="padding-top:.5rem">' + guest() + '</div>'; }, { id: 'plus.guest', order: 10 });
     LN.slot('stock.afterHead', function(id){ var L1 = stockLine(w, id); return L1 ? '<section class="screen gx" style="padding-top:.75rem;padding-bottom:0">' + oneCard(L1, 'stock', id) + '</section>' : ''; }, { id: 'plus.one', order: 20 });
     LN.slot('stock.talk.top', function(id){ return sumBar('s:' + id); }, { id: 'plus.sum', order: 20 });
-    // 기록 하나하나: 펼치면 맨 위에 한 줄
+    // 추천 하나하나: 펼치면 맨 위에 한 줄
     var oSum = w.summaryHTML;
     w.summaryHTML = function(a){ var t = ''; try { t = leadLine(a); } catch (e) {} return (t ? '<p class="p-lline">' + esc(t) + '</p>' : '') + oSum.apply(this, arguments); };
     // 전문가 목록: 태그 대신 한 줄 요약
@@ -1060,7 +1060,7 @@
       var b = ev.target.closest && ev.target.closest('[data-psum]');
       if (b) { ev.preventDefault(); ev.stopPropagation(); runSum(b.getAttribute('data-psum')); return; }
     }, true);
-    // 링크로 들어온 기록(r-)도 바로 열기
+    // 링크로 들어온 추천(r-)도 바로 열기
     var ogo = w.__site.go;
     w.__site.go = function(r){
       if (r && r.slice(0, 2) === 'r-') { try { if (w.parseShare(r)) { S.stack = [{ t: 'share', id: r }]; S.sheet = null; S.tab = 'home'; w.render(); top0(); return; } } catch (e) {} }
