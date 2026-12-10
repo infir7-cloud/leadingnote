@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js">
-<script>(function(){var c=window.__SB;if(!c||!c.projectId||!window.fetch)return;var u='https://'+c.projectId+'.supabase.co',h={apikey:c.anonKey,Authorization:'Bearer '+c.anonKey,'Content-Type':'application/json'};function j(r){return r.ok?r.json().then(function(d){return{data:d}}):r.text().then(function(t){return{error:{message:'HTTP '+r.status+' '+String(t).slice(0,120)}}})}function no(e){return{error:{message:String(e&&e.message||e)}}}window.__lnPre={at:Date.now(),feed:fetch(u+'/rest/v1/rpc/rec_feed',{method:'POST',headers:h,body:'{}'}).then(j,no),talk:fetch(u+'/rest/v1/ln_talk?select=id,stock_id,user_id,nickname,body,created_at&order=created_at.desc&limit=1000',{headers:h}).then(j,no)}})();</script>
+<script>(function(){var c=window.__SB;if(!c||!c.projectId||!window.fetch)return;var u='https://'+c.projectId+'.supabase.co',h={apikey:c.anonKey,Authorization:'Bearer '+c.anonKey,'Content-Type':'application/json'};function j(r){return r.ok?r.json().then(function(d){return{data:d}}):r.text().then(function(t){return{error:{message:'HTTP '+r.status+' '+String(t).slice(0,120)}}})}function no(e){return{error:{message:String(e&&e.message||e)}}}var tk=null;try{tk=new URL(location.href).searchParams.get('t');if(!tk){var mm=document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/);tk=mm?decodeURIComponent(mm[1]):null}}catch(e){}function old(){return fetch(u+'/rest/v1/rpc/rec_feed',{method:'POST',headers:h,body:'{}'}).then(j)}var v2no=0;try{v2no=Date.now()-(+localStorage.getItem('ln.v2no')||0)<216e5}catch(e){}function f2(){if(v2no)return old();return fetch(u+'/rest/v1/rpc/rec_feed2',{method:'POST',headers:h,body:JSON.stringify({p_t:tk})}).then(function(r){if(r.ok){try{localStorage.removeItem('ln.v2no')}catch(e){}return j(r)}if(r.status===404){try{localStorage.setItem('ln.v2no',String(Date.now()))}catch(e){}}return old()})}window.__lnPre={at:Date.now(),feed:f2().then(null,no),talk:fetch(u+'/rest/v1/ln_talk?select=id,stock_id,user_id,nickname,body,created_at&order=created_at.desc&limit=1000',{headers:h}).then(j,no)}})();</script>
 <script src="ux-polish.js?v=9"></script>
 <script>window.__bnHash0=location.hash;</script>
 <script src="ln-theme.js?v=27"></script>
@@ -314,7 +314,7 @@ var KEY='site.v1';
 var APPS=[['ln','정보'],['tools','도구'],['note','노트'],['cm','커뮤니티'],['fun','놀이터']];
 var NAME={ln:'정보',tools:'도구',note:'노트',cm:'커뮤니티',fun:'놀이터'};
 var DEF={size:'m',theme:'light',tab:'ln',
-  notice:{on:true,text:'홈 · 방송종목 · 도구 · 커뮤니티 · MY 메뉴로 원하는 곳에 바로 갈 수 있어요.',where:'all',to:'',v:1},
+  notice:{on:true,text:'노트에 도구가 합쳐지고, 재료 뉴스는 뉴스 메뉴로 옮겼어요.',where:'all',to:'',v:2},
   noticeClosed:0,hideP:{},picks:[],hiddenChat:{}};
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 var C=(function(){var l=load()||{},o=JSON.parse(JSON.stringify(DEF));Object.keys(l).forEach(function(k){o[k]=l[k]});o.notice=Object.assign({},DEF.notice,l.notice||{});o.hideP=o.hideP||{};o.picks=o.picks||[];o.hiddenChat=o.hiddenChat||{};return o})();
@@ -322,6 +322,9 @@ var C=(function(){var l=load()||{},o=JSON.parse(JSON.stringify(DEF));Object.keys
 if(C.v!==2){C.theme='light';C.size='m';C.v=2}
 /* 11/26: 커뮤니티 자리가 '노트'로 바뀌었어요. 마지막으로 커뮤니티를 보던 분도 노트로 열어요 (예전 #cm 주소도 같아요). */
 if(C.tab==='cm')C.tab='note';
+/* 12/10: 예전 기본 공지(도구·노트 안내)를 저장해 둔 기기는 새 안내로 바꿔요. 예전 '도구' 탭에 있던 분은 노트로 열어요. */
+if(C.notice&&C.notice.text==='홈 · 방송종목 · 도구 · 노트 · MY 메뉴로 원하는 곳에 바로 갈 수 있어요.')C.notice=JSON.parse(JSON.stringify(DEF.notice));
+if(C.tab==='tools'||C.tab==='fun')C.tab='note';
 function save(){window.__siteCfg=C;try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}if(SITESYNC)SITESYNC.touch()}
 var SITESYNC=null;
 save();
@@ -548,14 +551,14 @@ $('admin').addEventListener('submit',function(e){
 });
 if(SB.on&&SB.onAuth)SB.onAuth(function(){if(adminOpen)renderAdmin()});
 /* ----- 관리자 계정 · 바뀐 기록 ----- */
-var LOG_KEY={newExperts:'새 전문가 등록',adminEvents:'추천 올리기',expertEdit:'전문가 정보 고치기',expertDel:'전문가 지우기',evEdit:'추천 기록 고치기',evDel:'추천 기록 지우기',leadDel:'추천 종목 지우기',liveSet:'방송 중 표시',introSet:'전문가 소개',hidden:'이야기 가리기',notice:'공지',adOn:'광고 켜기·끄기',hideP:'도구 프리셋',picks:'뽑힌 의견',hiddenChat:'커뮤니티 숨김'};
+var LOG_KEY={newExperts:'새 전문가 등록',adminEvents:'기록 올리기',expertEdit:'전문가 정보 고치기',expertDel:'전문가 지우기',evEdit:'방송 기록 고치기',evDel:'방송 기록 지우기',leadDel:'방송 종목 지우기',liveSet:'방송 중 표시',introSet:'전문가 소개',hidden:'이야기 가리기',notice:'공지',adOn:'광고 켜기·끄기',hideP:'도구 프리셋',picks:'뽑힌 의견',hiddenChat:'커뮤니티 숨김'};
 var LOG_SCOPE={ln:'정보',site:'사이트 공통',admins:'관리자 계정'};
 function secAcct(){
   if(!SB.on)return head('관리자 계정','서버가 연결되면 관리자 계정을 여기서 관리해요.')+'<div class="card"><p class="note">지금은 체험 모드라 이 브라우저에만 저장돼요.</p></div>';
   var A3=AD.ac;
   if(!A3.loaded&&!A3.busy){A3.busy=true;Promise.all([SB.admins(),SB.log()]).then(function(r){A3.admins=r[0].admins;A3.log=r[1].log;A3.loaded=true;A3.busy=false;if(AD.sec==='acct')renderAdmin()},function(e){A3.busy=false;A3.loaded=true;A3.err=e.message;renderAdmin()})}
   var me=(SB.session()||{}).email;
-  var h=head('관리자 계정','관리자로 로그인한 사람만 전문가 · 추천 · 공지를 바꿀 수 있어요. 바꾼 내용은 서버에 저장되고 기록이 남아요.');
+  var h=head('관리자 계정','관리자로 로그인한 사람만 전문가 · 기록 · 공지를 바꿀 수 있어요. 바꾼 내용은 서버에 저장되고 기록이 남아요.');
   h+='<section class="card"><h3>관리자 목록</h3>'+(A3.admins?'<div>'+A3.admins.map(function(a){return '<div class="row"><span class="rt"><span class="who"><b>'+esc(a.name)+'</b><span>'+esc(a.email)+'</span><span class="mono">'+esc((a.at||'').slice(0,10))+'</span></span></span>'+(a.email===me?'<span class="tag acc">나</span>':'<button class="btn btn-sm" data-ad="rmadmin:'+esc(a.id)+'">빼기</button>')+'</div>'}).join('')+'</div>':'<p class="note">불러오는 중…</p>')+'</section>';
   h+='<form class="card" id="ac-add" novalidate><h3>관리자 더하기</h3><p class="note">새 관리자가 쓸 이메일과 처음 비밀번호를 정해 전해 주세요.</p>'+
     '<div class="field"><label for="ac-name">이름</label><input id="ac-name" maxlength="20"></div>'+
@@ -610,10 +613,10 @@ function secNotice(){
 function secLn(){
   var ln=W('ln'),sb=ln.scoreboard(ln.THIS_WEEK);
   var h=head('정보','전문가 성적과 최근 리딩이에요. 리딩 올리기 · 전문가 · 회원 · 홈 공지 · 광고는 리딩 관리 화면에서 해요.');
-  h+='<section class="card"><h3>전문가 · 추천 종목 관리</h3><div class="todo">'+
+  h+='<section class="card"><h3>전문가 · 방송 종목 관리</h3><div class="todo">'+
     [['admin-experts','전문가 고치기 · 지우기','이름 · 매매 스타일 · 채널 · 소개 · 팔로워 수 고치기, 지우기와 되돌리기'],
-     ['admin-recs','추천 종목 관리','전문가별 추천 종목을 모아 보고, 기록마다 고치거나 지우기'],
-     ['admin-post','새 추천 종목 등록','구매 · 판매 · 가격 변경 · 조언 · 지켜보기 · 뉴스 올리기']].map(function(x){return '<button data-ad="lnadmin:'+x[0]+'"><span class="ti acc"></span><span class="tt"><b>'+x[1]+'</b><span>'+x[2]+'</span></span><span class="go">›</span></button>'}).join('')+
+     ['admin-recs','방송 종목 관리','전문가별 방송 종목을 모아 보고, 기록마다 고치거나 지우기'],
+     ['admin-post','새 방송 종목 등록','구매 · 판매 · 가격 변경 · 조언 · 지켜보기 · 뉴스 올리기']].map(function(x){return '<button data-ad="lnadmin:'+x[0]+'"><span class="ti acc"></span><span class="tt"><b>'+x[1]+'</b><span>'+x[2]+'</span></span><span class="go">›</span></button>'}).join('')+
   '</div></section>';
   h+='<button class="btn btn-block" data-ad="lnadmin">리딩 관리 화면 전체 열기</button>';
   h+='<section class="card"><h3>전문가 성적표<span class="meta">'+esc(ln.weekLabel(sb.ws))+'</span></h3><div>'+
@@ -771,5 +774,10 @@ window.__shell={C:C,F:F,READY:READY,mk:mk,show:show,openAdmin:openAdmin,closeAdm
 <script src="ui-unify.js?v=4"></script>
 <script src="shell-b.js?v=12"></script>
 <script src="ux-flow.js?v=2"></script>
+<!-- 12/9 패치: 2030 스킨 화면 · 기록 보관소 · 입장권(노출 4단계) -->
+<script src="ln-p9.js?v=1"></script>
+<script src="ln-p9-screens.js?v=1"></script>
+<script src="ln-p9-tools.js?v=1"></script>
+<script src="ln-p9-note.js?v=1" async fetchpriority="low"></script>
 </body>
 </html>

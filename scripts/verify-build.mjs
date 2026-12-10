@@ -69,7 +69,7 @@ for (const f of files(OUT)) {
   for (const w of [/[A-Za-z0-9._%+-]+@(gmail|naver|daum|hanmail|kakao|icloud|outlook)\.(com|net)/i, /\/Users\/[A-Za-z]/, /C:\\\\Users/i, /\/home\/[a-z]/]) if (w.test(t)) bad(`개인 흔적(${w}) · ${rel}`);
 }
 // 4) 시세: 계약 전(LN_PX_DATA≠1)에는 거래소 종가 파일과 네이버 차트 그림 주소가 배포본에 없어야 해요
-if (process.env.LN_PX_DATA !== "1") for (const f of files(OUT)) if (f.endsWith("tools-data.js")) bad("시세 계약 전인데 종가 파일이 배포본에 있어요: " + relative(OUT, f));
+if (process.env.LN_PX_DATA !== "1") for (const f of files(OUT)) if (f.endsWith("tools-data.js") || f.endsWith("ln-data.js")) bad("시세 계약 전인데 종가 파일이 배포본에 있어요: " + relative(OUT, f));
 for (const f of files(OUT)) { if (!/\.(js|html)$/.test(f)) continue; if (readFileSync(f, "utf8").includes("pstatic.net/imgfinance")) bad("네이버 차트 그림을 직접 불러오는 곳이 남았어요: " + relative(OUT, f)); }
 const oldHost = files(OUT).filter((f) => f.endsWith(".html") && readFileSync(f, "utf8").includes("infir7-cloud.github.io")).length;
 if (oldHost) console.warn(`! 옛 주소(infir7-cloud.github.io)가 남은 파일 ${oldHost}개 · l/ 카드 파일이면 다음 카드 생성 때 새 주소로 바뀌어요`);
