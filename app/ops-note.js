@@ -5,6 +5,8 @@
    - 서버에는 필요한 만큼만 물어요: 처음엔 글·검토 대기 2번, 금지어·설정은 그 탭을 열 때. 누른 결과는 화면에서 바로 고쳐요.
    서버 함수: ops_note_* (sql/06_노트.sql) · ops.html이 '노트' 메뉴를 처음 열 때 이 파일을 불러요 */
 (function(){
+  /* (12/11) 브라우저 기본 확인창 대신 운영실 화면 안 창(ops.html 의 opsAsk). 없으면 예전 방식으로 */
+  function ASK(o){ return window.opsAsk ? window.opsAsk(o) : Promise.resolve(o.input ? prompt(o.body, o.input.value) : confirm(o.body)); }
   var CN = { why: '왜 올랐게?', theme: '오늘의 테마', week: '이번 주 일정', morning: '조간', evening: '석간' };
   var V = { tab: 'post', posts: null, held: null, words: null, cfg: null, week: null, hol: null, bans: null, open: null, newp: null, cms: {}, err: null };
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -178,7 +180,7 @@
         t.disabled = true; rpc(C, 'ops_note_save', { p: p }).then(function(){ V.open = null; return redo('post', '저장했어요'); }, fail); return;
       }
       if (d.ns) { a = d.ns.split(':'); rpc(C, 'ops_note_save', { p: { id: +a[0], status: a[1] } }).then(function(){ postOf(+a[0]).status = a[1]; done({ scheduled: '게시했어요', draft: '초안으로 내렸어요', cancelled: '게시를 취소했어요' }[a[1]]); }, fail); return; }
-      if (d.nr) { if (!confirm('정답을 지금 공개할까요? 공개하면 댓글이 마감돼요.')) return; var now = new Date().toISOString(); rpc(C, 'ops_note_save', { p: { id: +d.nr, reveal_at: now } }).then(function(){ postOf(+d.nr).reveal_at = now; done('정답을 공개했어요'); }, fail); return; }
+      if (d.nr) { var nrId = +d.nr; ASK({ title: '정답 공개', body: '정답을 지금 공개할까요? 공개하면 댓글이 마감돼요.', ok: '공개하기' }).then(function(ok){ if (!ok) return; var now = new Date().toISOString(); rpc(C, 'ops_note_save', { p: { id: nrId, reveal_at: now } }).then(function(){ postOf(nrId).reveal_at = now; done('정답을 공개했어요'); }, fail); }); return; }
       if (d.nc) { var id = +d.nc; if (V.cms[id]) { delete V.cms[id]; window.vNote(m, C); return; } V.cms[id] = true; window.vNote(m, C);
         rpc(C, 'ops_note_comments', { p_state: null, p_post: id }).then(function(L){ V.cms[id] = L || []; window.vNote(m, C); }, function(x){ delete V.cms[id]; fail(x); }); return; }
       if (d.nof) { a = d.nof.split(':'); var inp = m.querySelector('[data-nob="' + a[0] + '"]'), body = inp && inp.value.trim(); if (!body) { C.flash('bad', '댓글 내용을 적어 주세요'); window.vNote(m, C); return; }
@@ -186,13 +188,13 @@
           .then(function(L){ V.cms[+a[0]] = L || []; done('공식 댓글을 달았어요'); }, fail); return; }
       if (d.ncs) { a = d.ncs.split(':'); setC(+a[0], { state: a[1] }, { shown: '공개했어요', hidden: '숨겼어요', deleted: '지웠어요' }[a[1]]); return; }
       if (d.nca) { a = d.nca.split(':'); setC(+a[0], { is_answer: a[1] === '1' }, a[1] === '1' ? '정답으로 표시했어요' : '정답 표시를 뺐어요'); return; }
-      if (d.npk) { var cur = findC(+d.npk), why = cur && cur.pick ? '' : prompt('왜 잘 짚었는지 한 줄로 적어 주세요 (화면에 보여요)', '일정의 영향을 미리 짚었어요'); if (why === null) return; setC(+d.npk, { pick: why }, why ? '잘 짚은 댓글로 골랐어요' : '뺐어요'); return; }
-      if (d.nban) { a = d.nban.split(':'); var r = prompt('정지 이유 (회원에게는 보이지 않아요)', '운영 정책 위반'); if (r === null) return;
-        rpc(C, 'ops_note_ban', { p_uid: a[0], p_reason: r, p_days: a[1] === '0' ? null : +a[1] }).then(function(){
-          patchC(function(c){ return c.uid === a[0] && (c.state === 'shown' || c.state === 'held'); }, { state: 'hidden' }); eachC(function(c){ if (c.uid === a[0]) c.banned = true; });
-          V.cfg = null; done('정지했어요. 이 회원의 댓글은 모두 숨겼어요'); }, fail); return; }   // 설정 탭(정지 회원 목록)은 다음에 열 때 새로 불러요
-      if (d.nunb) { if (!confirm('정지를 풀까요? 숨긴 댓글은 그대로예요.')) return;
-        rpc(C, 'ops_note_unban', { p_uid: d.nunb }).then(function(){ eachC(function(c){ if (c.uid === d.nunb) c.banned = false; }); V.bans = (V.bans || []).filter(function(b){ return b.uid !== d.nunb; }); done('정지를 풀었어요'); }, fail); return; }
+      if (d.npk) { var npkId = +d.npk, cur = findC(npkId), pk = function(why){ setC(npkId, { pick: why }, why ? '잘 짚은 댓글로 골랐어요' : '뺐어요'); }; if (cur && cur.pick) pk(''); else ASK({ title: '잘 짚은 댓글 고르기', body: '왜 잘 짚었는지 한 줄로 적어 주세요 (화면에 보여요)', input: { value: '일정의 영향을 미리 짚었어요' }, ok: '고르기' }).then(function(why){ if (why !== null) pk(why); }); return; }
+      if (d.nban) { var ba = d.nban.split(':'); ASK({ title: '회원 정지', body: '정지 이유 (회원에게는 보이지 않아요)', input: { value: '운영 정책 위반' }, ok: '정지', danger: true }).then(function(r){ if (r === null) return;
+        rpc(C, 'ops_note_ban', { p_uid: ba[0], p_reason: r, p_days: ba[1] === '0' ? null : +ba[1] }).then(function(){
+          patchC(function(c){ return c.uid === ba[0] && (c.state === 'shown' || c.state === 'held'); }, { state: 'hidden' }); eachC(function(c){ if (c.uid === ba[0]) c.banned = true; });
+          V.cfg = null; done('정지했어요. 이 회원의 댓글은 모두 숨겼어요'); }, fail); }); return; }   // 설정 탭(정지 회원 목록)은 다음에 열 때 새로 불러요
+      if (d.nunb) { var ubId = d.nunb; ASK({ title: '정지 풀기', body: '정지를 풀까요? 숨긴 댓글은 그대로예요.', ok: '풀기' }).then(function(ok){ if (!ok) return;
+        rpc(C, 'ops_note_unban', { p_uid: ubId }).then(function(){ eachC(function(c){ if (c.uid === ubId) c.banned = false; }); V.bans = (V.bans || []).filter(function(b){ return b.uid !== ubId; }); done('정지를 풀었어요'); }, fail); }); return; }
       if (d.nhd || d.nha) { var hv = d.nhd ? (V.hol || []).filter(function(x){ return x !== d.nhd; }) : (V.hol || []).concat([m.querySelector('#nhadd').value]).filter(Boolean);
         rpc(C, 'ops_note_holidays', { p_days: hv }).then(function(v){ V.hol = v || []; done(d.nhd ? '뺐어요' : '더했어요'); }, fail); return; }
       if (d.nwd) { rpc(C, 'ops_note_words', { p_add: [], p_del: [d.nwd] }).then(function(w){ V.words = w; done(); }, fail); return; }

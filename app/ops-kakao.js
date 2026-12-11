@@ -149,7 +149,7 @@
           return C.sb.rpc('ops_kakao_import', { p: { room: st.room, sender: st.who, expert_id: st.ex, link: st.link || null, rows: part } }).then(function(r){
             if (r.error) throw r.error; added += (r.data && r.data.added) || 0; done += part.length; if (msg) msg.textContent = done.toLocaleString() + ' / ' + rows.length.toLocaleString() + ' 보냄';
           }); }); }, Promise.resolve())
-          .then(function(){ var skip = rows.length - added; return C.reload('ok', '카카오톡 글 ' + added.toLocaleString() + '개를 가져온 글로 보냈어요' + (skip ? ' (이미 있던 ' + skip.toLocaleString() + '개는 건너뜀)' : '') + '. AI가 5분마다 40개씩 읽어요.'); })
+          .then(function(){ var skip = rows.length - added; return C.reload('ok', '카카오톡 글 ' + added.toLocaleString() + '개를 가져온 글로 보냈어요' + (skip ? ' (이미 있던 ' + skip.toLocaleString() + '개는 건너뜀)' : '') + '. AI가 5분마다 40개씩 읽어요.',['events','audit','ingest']); })
           .catch(function(e){ sb2.disabled = false; C.flash('bad', (e && e.message) || String(e)); });
       };
     }
