@@ -7,7 +7,7 @@
 --   · material_news 에서 (d, ord, headline) 세 개로 한 줄이 정해지는지:
 --       select d, ord, headline, count(*) from material_news group by 1,2,3 having count(*) > 1;   → 0줄이어야 해요
 --   · 투표 표 이름 · 열:  select pg_get_functiondef('public.stock_vote'::regproc);
---       아래 ⑩ 은 public.stock_votes(stock_code, choice, created_at) 를 가정해요. 다르면 ⑩ 블록의 이름만 맞춰요
+--       (12/11 확인) 실서버 public.stock_votes 는 (code, voter, choice, updated_at) 이고, stock_vote(p_code, p_choice, p_dev) 입니다. ⑩ 블록은 이 이름에 맞춰 두었어요
 --       (표가 없으면 ⑩ 블록은 안내만 남기고 건너뛰어요. 다른 블록은 그대로 실행돼요)
 --   · is_admin() 이 있다고 가정해요 (운영실이 이미 써요)
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -103,21 +103,21 @@ end $$;
 -- ───────── ⑩ 여론: 회원들이 방금 남긴 생각 (누가 남겼는지는 내보내지 않아요) ─────────
 do $do$
 begin
-  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'stock_votes' and column_name = 'stock_code')
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'stock_votes' and column_name = 'code')
      and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'stock_votes' and column_name = 'choice')
-     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'stock_votes' and column_name = 'created_at') then
+     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'stock_votes' and column_name = 'updated_at') then
     execute $f$
       create or replace function public.stock_vote_recent(p_code text default null, p_limit int default 5) returns jsonb language sql stable security definer set search_path = public as $q$
         select coalesce(jsonb_agg(jsonb_build_object('code', v.stock_code, 'name', coalesce(s.name, v.stock_code), 'choice', v.choice, 'at', v.created_at) order by v.created_at desc), '[]')
-        from (select stock_code, choice, created_at from stock_votes
-              where (p_code is null or stock_code = p_code) and choice in ('buy', 'wait', 'no') and created_at > now() - interval '7 days'
-              order by created_at desc limit least(greatest(coalesce(p_limit, 5), 1), 10)) v
+        from (select code as stock_code, choice, updated_at as created_at from stock_votes
+              where (p_code is null or code = p_code) and choice in ('buy', 'wait', 'no') and updated_at > now() - interval '7 days'
+              order by updated_at desc limit least(greatest(coalesce(p_limit, 5), 1), 10)) v
         left join stocks s on s.code = v.stock_code
       $q$;
       grant execute on function public.stock_vote_recent(text, int) to anon, authenticated;
     $f$;
   else
-    raise notice '⑩ 건너뜀: public.stock_votes(stock_code, choice, created_at) 표를 못 찾았어요. stock_vote 함수 본문에서 표 이름을 확인해 맞춰 주세요';
+    raise notice '⑩ 건너뜀: public.stock_votes(code, choice, updated_at) 표를 못 찾았어요. stock_vote 함수 본문에서 표 이름을 확인해 맞춰 주세요';
   end if;
   -- 로그인한 회원만 투표 (화면에서도 막아요). 로그인 전(anon) 실행 권한을 뺍니다
   if to_regprocedure('public.stock_vote(text,text,text)') is not null then
