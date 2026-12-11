@@ -2,6 +2,8 @@
    탭: 입장권 게시(⑦1) · 방별 유입(⑦6) · 제한 명단(⑦6) · 테마 검수(⑧7) · 용어 사전(⑥4) · 시장 브리핑(12/11 ⑪) · 뉴스 한 줄(12/11 ⑭)
    서버 함수: ops_ticket_* · ops_limit_* · ops_theme_* · ops_term_* (sql/12_패치_1209.sql) — 모두 관리자만 부를 수 있어요 */
 (function(){
+  /* (12/11) 브라우저 기본 확인창 대신 운영실 화면 안 창(ops.html 의 opsAsk). 없으면 예전 방식으로 */
+  function ASK(o){ return window.opsAsk ? window.opsAsk(o) : Promise.resolve(o.input ? prompt(o.body, o.input.value) : confirm(o.body)); }
   var V = { briefs: null, bsel: null, news: null, tab: 'ticket', eps: null, rooms: null, issued: {}, stats: null, limits: null, limitOn: null, themes: null, pending: null, terms: null, err: null };
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rpc(C, fn, args){ return Promise.resolve(C.sb.rpc(fn, args || {})).then(function(r){ if (r.error) throw r.error; return r.data; }); }
@@ -151,7 +153,7 @@
       if (a === 'copy') { var ta = b.closest('.card').querySelector('textarea'); if (ta) { ta.select(); try { navigator.clipboard.writeText(ta.value).then(function(){ C.flash('ok', '복사했어요.'); }); } catch (x) { document.execCommand('copy'); } } return; }
       if (a === 'extend') return rpc(C, 'ops_ticket_extend', { p_id: +id, p_min: 30 }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('30분 늘렸어요.'), fail);
       if (a === 'close') return rpc(C, 'ops_ticket_extend', { p_id: +id, p_min: 0 }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('닫았어요.'), fail);
-      if (a === 'rooms') { var v = prompt('오픈카톡방 이름을 쉼표로 적어 주세요 (방마다 링크가 따로 만들어져요)', (V.rooms || []).map(function(r){ return r.name; }).join(', ')); if (v == null) return; return rpc(C, 'ops_ticket_rooms_set', { p_names: v.split(',').map(function(s){ return s.trim(); }).filter(Boolean) }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('방 목록을 고쳤어요.'), fail); }
+      if (a === 'rooms') { return ASK({ title: '오픈카톡방 목록 고치기', body: '오픈카톡방 이름을 쉼표(,)로 구분해 적어 주세요. 방마다 링크가 따로 만들어져요.', input: { placeholder: '예: 공개, 앵글, 발견', value: (V.rooms || []).map(function(r){ return r.name; }).join(', ') }, ok: '저장' }).then(function(v){ if (v == null) return; return rpc(C, 'ops_ticket_rooms_set', { p_names: v.split(',').map(function(s){ return s.trim(); }).filter(Boolean) }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('방 목록을 고쳤어요.'), fail); }); }
       if (a === 'limiton') return rpc(C, 'ops_limit_switch', { p_on: !V.limitOn }).then(function(){ V.limits = null; return load(C, 'limit'); }).then(done(), fail);
       if (a === 'limitadd') { var k = (m.querySelector('#p9-lk') || {}).value, val = ((m.querySelector('#p9-lv') || {}).value || '').trim(), memo = ((m.querySelector('#p9-lm') || {}).value || '').trim(); if (!val) return; return rpc(C, 'ops_limit_add', { p_kind: k, p_value: val, p_memo: memo || null }).then(function(){ V.limits = null; return load(C, 'limit'); }).then(done('명단에 넣었어요.'), fail); }
       if (a === 'limitdel') return rpc(C, 'ops_limit_del', { p_id: +id }).then(function(){ V.limits = null; return load(C, 'limit'); }).then(done('명단에서 뺐어요.'), fail);

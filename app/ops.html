@@ -79,6 +79,7 @@ textarea{min-height:72px;resize:vertical}
 .msg.ok{background:var(--ok-soft);color:var(--ok)}
 .msg.bad{background:var(--bad-soft);color:var(--bad)}
 .msg.warn{background:var(--warn-soft);color:var(--warn)}
+.askbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px}.ask{background:var(--card);color:var(--ink);border-radius:var(--r);max-width:440px;width:100%;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.25)}.ask h3{margin:0 0 8px;font-size:17px}.ask p{margin:0 0 12px;line-height:1.55;font-size:15px}.ask .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.ask .acts .btn{padding:10px 16px;min-width:84px}
 #flash{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;margin:0;width:max-content;max-width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:12px 16px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);cursor:pointer;word-break:keep-all}
 .ev{display:grid;gap:6px}
 .ev .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -149,7 +150,7 @@ input[type=date],input[type=time]{width:100%;padding:11px 12px;border:1px solid 
 
 .au{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:4px}.au:last-child{border-bottom:0}.au .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 details summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px}
-@media (max-width:600px){.hd{padding:10px 16px}.me .em{display:none}}
+@media (max-width:600px){.hd{padding:10px 16px;gap:8px}.me .em{display:none}.logo{white-space:nowrap}.me{gap:6px}.me .btn{white-space:nowrap;padding:6px 9px;font-size:13px}}
 </style>
 <script src="ops-kakao.js?v=3"></script>
 <script src="ops-opinion.js?v=1"></script>
@@ -170,7 +171,7 @@ var TDESC={buy:'새로 사라는 추천. 구매·목표·손해 막는 가격 �
 var STYLE={swing:'스윙 (몇 주)',day:'단타 (며칠)',long:'중장기 (몇 달)'};
 var STYLE_S={swing:'스윙',day:'단타',long:'중장기'};
 var SRC=['방송','유튜브','게시글','기사'];
-var S={me:null,tab:'review',experts:[],events:[],people:{},names:{},audit:[],price:null,flash:null};
+var S={me:null,tab:'bc',experts:[],events:[],people:{},names:{},audit:[],price:null,flash:null};
 
 function $(s,r){return (r||document).querySelector(s)}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
@@ -209,6 +210,25 @@ function combo(sel,what){
 }
 /* (12/11) 알림은 화면 위에 떠 있는 토스트예요. 예전엔 본문 위쪽 알림 칸으로 스크롤해서, 아래 카드에서 버튼을 누르면 맨 위로 튀었어요.
    성공은 3.5초, 오류·주의는 8초 뒤 사라지고, 누르면 바로 닫혀요. 스크롤은 건드리지 않아요 */
+/* (12/11) 브라우저 기본 확인창·입력창 대신 화면 안 창이에요. 확인=true · 취소=false, 입력칸이 있으면 쓴 글 · 취소=null.
+   Esc=취소 · Enter=확인 · 바깥을 누르면 취소. ops-note.js · ops-p9.js 도 window.opsAsk 로 같이 써요 */
+function ask(o){
+  return new Promise(function(res){
+    var bg=document.createElement('div');bg.className='askbg';
+    bg.innerHTML='<div class="ask" role="dialog" aria-modal="true"><h3>'+esc(o.title||'확인해 주세요')+'</h3>'+(o.body?'<p>'+esc(o.body).replace(/\n/g,'<br>')+'</p>':'')+
+      (o.input?'<input type="text" autocomplete="off" aria-label="'+esc(o.title||'입력')+'" placeholder="'+esc(o.input.placeholder||'')+'" value="'+esc(o.input.value||'')+'">':'')+
+      '<div class="acts"><button type="button" class="btn" data-k="no">'+esc(o.no||'취소')+'</button><button type="button" class="btn '+(o.danger?'bad':'p')+'" data-k="ok">'+esc(o.ok||'확인')+'</button></div></div>';
+    var prev=document.activeElement;
+    function done(v){document.removeEventListener('keydown',key,true);bg.remove();try{prev&&prev.focus&&prev.focus({preventScroll:true})}catch(e){}res(v)}
+    function val(){var i=bg.querySelector('input');return i?i.value:true}
+    function key(e){if(e.key==='Escape'){e.preventDefault();done(o.input?null:false)}else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();done(val())}}
+    bg.addEventListener('click',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-k');if(e.target===bg||k==='no')done(o.input?null:false);else if(k==='ok')done(val())});
+    document.addEventListener('keydown',key,true);
+    document.body.appendChild(bg);
+    var f=bg.querySelector('input')||bg.querySelector('[data-k=ok]');if(f)f.focus({preventScroll:true});
+  });
+}
+window.opsAsk=ask;
 var flashT=null;
 function flash(kind,text){S.flash={kind:kind,text:text};var el=$('#flash');if(!el)return;el.className='msg '+kind;el.textContent=text;el.setAttribute('role',kind==='bad'?'alert':'status');el.classList.remove('hide');clearTimeout(flashT);flashT=setTimeout(function(){el.classList.add('hide')},kind==='ok'?3500:8000)}
 
@@ -299,7 +319,7 @@ function start(){
 
 function shell(){
   $('#app').innerHTML='<header><div class="hd"><div class="logo">리딩노트 <small>운영실</small></div><div class="me"><span class="em">'+esc(S.me.email)+'</span><a class="btn s" style="color:inherit;text-decoration:none" href="./#admin/notice" target="_blank" rel="noopener" title="사이트 맨 위 공지 띠를 고치는 통합 관리자 화면이 새 창으로 열려요">공지 띠 고치기</a><button class="btn s" id="mfa">2단계 인증</button><button class="btn s" id="out">로그아웃</button></div></div>'+
-  '<div id="navw"><button type="button" class="nvb l" aria-label="메뉴 왼쪽으로">‹</button><nav id="nav">'+navOrder([['review','검수 대기 (비공개중)'],['reports','기록 신고'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['experts','전문가'],['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['help','설명 문구'],['pub','공개 기록 (비공개중)'],['audit','고친 기록'],['op','전문가 의견 (비공개중)'],['note','노트'],['p9','입장권 · 브리핑'],['set','설정']]).map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav><button type="button" class="nvb r" aria-label="메뉴 오른쪽으로">›</button></div></header>'+
+  '<div id="navw"><button type="button" class="nvb l" aria-label="메뉴 왼쪽으로">‹</button><nav id="nav">'+navOrder([['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['p9','입장권 · 브리핑'],['reports','기록 신고'],['note','노트'],['experts','전문가'],['help','설명 문구'],['audit','고친 기록'],['set','설정'],['review','검수 대기 (비공개중)'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['pub','공개 기록 (비공개중)'],['op','전문가 의견 (비공개중)']]).map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav><button type="button" class="nvb r" aria-label="메뉴 오른쪽으로">›</button></div></header>'+
   '<div class="wrap"><div id="cwarn" class="msg warn hide" style="margin-top:12px"></div><div id="dwarn" class="msg warn hide" style="margin-top:12px"></div><div id="flash" class="msg hide"></div><div id="main"><div class="empty">불러오는 중…</div></div></div>';
   $('#out').onclick=function(){sb.auth.signOut().then(function(){viewLogin()})};
   $('#mfa').onclick=mfaSetup;
@@ -336,47 +356,68 @@ function navReveal(){
 }
 function go(t){S.tab=t;try{history.replaceState(null,'','#'+t)}catch(e){}$('#flash').classList.add('hide');render()}
 
-function loadAll(){
-  return Promise.all([
-    sb.from('experts').select('*').order('name'),
-    sb.from('rec_events').select('*').order('at',{ascending:false}).order('entered_at',{ascending:false}).limit(2000),
-    sb.rpc('ops_people'),
-    sb.from('rec_audit').select('*').order('at',{ascending:false}).limit(200),
-    sb.from('site_config').select('value').eq('key','price_display').maybeSingle(),
-    sb.from('ingest_posts').select('*').eq('status','new').order('posted_at',{ascending:false}).limit(300),
-    sb.from('ingest_sources').select('*').order('handle'),
-    sb.from('tg_rooms').select('*').is('left_at',null).order('title'),
-    sb.from('collector_beat').select('*').eq('id','main').maybeSingle(),
-    sb.from('site_config').select('value').eq('key','collect').maybeSingle(),
-    sb.from('bc_programs').select('*').order('sort').order('id'),
-    sb.from('bc_episodes').select('*').gte('air_date',kYmd(kNow()-400*864e5)).order('air_date',{ascending:false}).limit(600),
-    sb.from('site_config').select('value').eq('key','daily_brief').maybeSingle(),
-    sb.from('bc_ai_jobs').select('*').order('published_at',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(40),
-    sb.from('site_config').select('value').eq('key','help').maybeSingle(),
-    sb.from('site_config').select('value').eq('key','bc_video').maybeSingle(),
-    sb.from('site_config').select('value').eq('key','expert_titles').maybeSingle(),
-    sb.from('rec_reports').select('*').order('created_at',{ascending:false}).limit(500)
-  ]).then(function(rs){
-    S.reports=rs[17]&&!rs[17].error?(rs[17].data||[]):[];S.repOff=!!(rs[17]&&rs[17].error);
-    S.xt=(rs[16]&&!rs[16].error&&rs[16].data&&rs[16].data.value)||{};
-    S.brief=(rs[12]&&!rs[12].error&&rs[12].data&&rs[12].data.value)||{cur:null,prev:null};
-    S.bcJobs=rs[13]&&!rs[13].error?(rs[13].data||[]):[];S.bcJobsOff=!!(rs[13]&&rs[13].error);
-    S.help=(rs[14]&&!rs[14].error&&rs[14].data&&rs[14].data.value)||{};
-    S.bcv=Object.assign({on:true},(rs[15]&&!rs[15].error&&rs[15].data&&rs[15].data.value)||{});
-    S.bcOff=!!rs[10].error;S.bcP=rs[10].error?[]:(rs[10].data||[]);S.bcE=rs[11].error?[]:(rs[11].data||[]);
-    rs.slice(0,5).forEach(function(r){if(r.error)throw r.error});
-    S.posts=rs[5].error?[]:(rs[5].data||[]);S.sources=rs[6].error?[]:(rs[6].data||[]);S.ingestOff=!!rs[6].error;
-    S.rooms=rs[7].error?[]:(rs[7].data||[]);S.beat=rs[8].error?null:rs[8].data;S.collect=(rs[9].data&&rs[9].data.value)||{public:false,pc:true,ai:true};
-    S.experts=rs[0].data||[];S.events=rs[1].data||[];S.audit=rs[3].data||[];S.price=rs[4].data&&rs[4].data.value;
-    S.people={};(rs[2].data||[]).forEach(function(p){S.people[p.id]=p.email});
-    var codes={};S.events.forEach(function(e){if(!S.names[e.stock_code])codes[e.stock_code]=1});
-    var list=Object.keys(codes);
-    return list.length?sb.from('stocks').select('code,name,market').in('code',list).then(function(r){(r.data||[]).forEach(function(s){S.names[s.code]=s.name})}):null;
+/* (12/11 최적화) 저장할 때마다 조회 18개를 전부 다시 받던 걸, 바뀐 묶음만 받게 했어요.
+   묶음: cfg(사이트 설정 6개를 한 번에) · experts · events(기록·종목명·운영자 이메일) · audit · reports · ingest(가져온 글·출처) · rooms(텔레그램 방·수집기 신호) · bc(방송표·회차·AI 작업)
+   인자를 안 주면 전부 받아요(처음 열 때·로그인 직후) */
+var ALLG=['cfg','experts','events','audit','reports','ingest','rooms','bc'];
+var CFGK=['price_display','collect','daily_brief','help','bc_video','expert_titles'];
+function loadAll(groups){
+  var want={};(groups&&groups.length?groups:ALLG).forEach(function(k){want[k]=1});
+  var jobs=[];
+  function put(k,p){jobs.push(Promise.resolve(p).then(function(r){return {k:k,r:r}}))}
+  if(want.cfg)put('cfg',sb.from('site_config').select('key,value').in('key',CFGK));
+  if(want.experts)put('experts',sb.from('experts').select('*').order('name'));
+  if(want.events){
+    put('events',sb.from('rec_events').select('*').order('at',{ascending:false}).order('entered_at',{ascending:false}).limit(2000));
+    put('people',sb.rpc('ops_people'));
+  }
+  if(want.audit)put('audit',sb.from('rec_audit').select('*').order('at',{ascending:false}).limit(200));
+  if(want.reports)put('reports',sb.from('rec_reports').select('*').order('created_at',{ascending:false}).limit(500));
+  if(want.ingest){
+    put('posts',sb.from('ingest_posts').select('*').eq('status','new').order('posted_at',{ascending:false}).limit(300));
+    put('sources',sb.from('ingest_sources').select('*').order('handle'));
+  }
+  if(want.rooms){
+    put('rooms',sb.from('tg_rooms').select('*').is('left_at',null).order('title'));
+    put('beat',sb.from('collector_beat').select('*').eq('id','main').maybeSingle());
+  }
+  if(want.bc){
+    put('bcP',sb.from('bc_programs').select('*').order('sort').order('id'));
+    put('bcE',sb.from('bc_episodes').select('*').gte('air_date',kYmd(kNow()-400*864e5)).order('air_date',{ascending:false}).limit(600));
+    put('bcJobs',sb.from('bc_ai_jobs').select('*').order('published_at',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(40));
+  }
+  return Promise.all(jobs).then(function(list){
+    var R={};list.forEach(function(x){R[x.k]=x.r});
+    /* 없으면 못 받은 게 아니라 이번에 안 받은 거예요: 있는 것만 바꿔요 */
+    ['cfg','experts','events','people','audit'].forEach(function(k){if(R[k]&&R[k].error)throw R[k].error});
+    if(R.cfg){
+      var C={};(R.cfg.data||[]).forEach(function(x){C[x.key]=x.value});
+      S.xt=C.expert_titles||{};
+      S.brief=C.daily_brief||{cur:null,prev:null};
+      S.help=C.help||{};
+      S.bcv=Object.assign({on:true},C.bc_video||{});
+      S.collect=C.collect||{public:false,pc:true,ai:true};
+      S.price=C.price_display;
+    }
+    if(R.reports){S.reports=R.reports.error?[]:(R.reports.data||[]);S.repOff=!!R.reports.error}
+    if(R.bcP){S.bcOff=!!R.bcP.error;S.bcP=R.bcP.error?[]:(R.bcP.data||[]);S.bcE=R.bcE.error?[]:(R.bcE.data||[]);S.bcJobs=R.bcJobs&&!R.bcJobs.error?(R.bcJobs.data||[]):[];S.bcJobsOff=!!(R.bcJobs&&R.bcJobs.error)}
+    if(R.posts){S.posts=R.posts.error?[]:(R.posts.data||[]);S.sources=R.sources.error?[]:(R.sources.data||[]);S.ingestOff=!!R.sources.error}
+    if(R.rooms){S.rooms=R.rooms.error?[]:(R.rooms.data||[]);S.beat=R.beat.error?null:R.beat.data}
+    if(R.experts)S.experts=R.experts.data||[];
+    if(R.audit)S.audit=R.audit.data||[];
+    if(R.people){S.people={};(R.people.data||[]).forEach(function(p){S.people[p.id]=p.email})}
+    if(R.events){
+      S.events=R.events.data||[];
+      var codes={};S.events.forEach(function(e){if(!S.names[e.stock_code])codes[e.stock_code]=1});
+      var list2=Object.keys(codes);
+      if(list2.length)return sb.from('stocks').select('code,name,market').in('code',list2).then(function(r){(r.data||[]).forEach(function(s){S.names[s.code]=s.name})});
+    }
   }).then(function(){
     var t=(location.hash||'').slice(1);if(t&&!S._init){S.tab=t}S._init=1;render();
   }).catch(function(e){$('#main').innerHTML='<div class="msg bad">불러오지 못했어요: '+esc(errText(e))+'</div>'});
 }
-function reload(msgKind,msg){return loadAll().then(function(){if(msg)flash(msgKind,msg)})}
+/* 다시 받은 뒤에도 보던 위치를 지켜요. groups 는 바뀐 묶음만 (안 쓰면 전부) */
+function reload(msgKind,msg,groups){var y=window.scrollY;return loadAll(groups).then(function(){try{window.scrollTo(0,y)}catch(e){}if(msg)flash(msgKind,msg)})}
 
 function beatState(){var b=S.beat;if(!b||!b.last_seen)return {k:'none',min:0};var m=Math.round((Date.now()-new Date(b.last_seen).getTime())/60000);return {k:m>10?'off':'on',min:m}}
 function srcLabel(s){return s&&s.kind==='tg_user'?(s.title||'PC 수집기 방'):s&&s.kind==='kakao'?(s.title||'카카오톡'):'@'+((s&&s.handle)||'')}
@@ -424,7 +465,7 @@ function recCheck(p,px,selfId){
 }
 // 철회는 상태를 '거절(rejected)'로 바꾸고 메모 앞에 [철회]를 붙여요. 공개 화면·성적은 거절된 기록을 이미 빼고 있어서 서버 함수를 바꿀 필요가 없어요
 function isRet(e){return e&&e.status==='rejected'&&/^\[철회\]/.test(e.review_note||'')}
-function recConfirm(w){return !w.length||confirm('올리기 전에 확인해 주세요\n\n· '+w.join('\n· ')+'\n\n그래도 진행할까요?')}
+function recConfirm(w){return w.length?ask({title:'올리기 전에 확인해 주세요',body:'· '+w.join('\n· ')+'\n\n그래도 진행할까요?',ok:'그래도 올리기'}):Promise.resolve(true)}
 function recWarnHTML(L){return L.length?'<div class="msg warn" style="margin:10px 0 0">⚠ '+L.map(esc).join('<br>⚠ ')+'</div>':''}
 
 function allowed(st){return st==='holding'?['revise','strategy','news','sell']:st==='watch'?['buy','watch','strategy','news']:['buy','watch']}
@@ -495,10 +536,12 @@ function vReports(m){
     var cr=$('.cr',c);if(cr)cr.onclick=function(){editForm($('.ed',c),e,'pub')};
     var rt=$('.rt',c);if(rt)rt.onclick=function(){retractForm($('.ed',c),id)};
     $$('.rpx',c).forEach(function(b){b.onclick=function(){
-      var eid=id||b.dataset.id,st=b.dataset.st,note='';
-      if(st==='dismissed'){note=prompt('문제없다고 본 이유를 짧게 적어 주세요 (예: 다시보기 12:30에 그대로 말함)')||'';if(note.trim().length<2){flash('warn','이유를 적어 주세요');return}}
+      var eid=id||b.dataset.id,st=b.dataset.st;
+      var closeIt=function(note){
       b.disabled=true;
-      sb.rpc('ops_report_close',{p_event:eid,p_state:st,p_note:note.trim()||null}).then(function(x){if(x.error)throw x.error;return reload('ok',st==='fixed'?'신고를 처리 끝으로 닫았어요.':'문제없음으로 닫았어요.')}).catch(function(err){b.disabled=false;flash('bad',errText(err))});
+      sb.rpc('ops_report_close',{p_event:eid,p_state:st,p_note:note.trim()||null}).then(function(x){if(x.error)throw x.error;return reload('ok',st==='fixed'?'신고를 처리 끝으로 닫았어요.':'문제없음으로 닫았어요.',['events','audit','reports'])}).catch(function(err){b.disabled=false;flash('bad',errText(err))});
+      };
+      if(st==='dismissed'){ask({title:'문제없음으로 닫기',body:'문제없다고 본 이유를 짧게 적어 주세요 (예: 다시보기 12:30에 그대로 말함)',input:{placeholder:'이유'},ok:'닫기'}).then(function(v){if(v==null)return;if(v.trim().length<2){flash('warn','이유를 적어 주세요');return}closeIt(v)})}else closeIt('');
     }});
   });
 }
@@ -533,10 +576,10 @@ function vReview(m){
     if(ev&&$('.ckw',c))recPx(ev.stock_code).then(function(px){var r=recCheck(recP(ev),px,ev.id),w=$('.ckw',c);if(w)w.innerHTML=recWarnHTML(r.block.concat(r.warn))});
     var p=$('.pub',c);
     if(p){var upd=function(){p.disabled=!($('.c1',c).checked&&$('.c2',c).checked)};$('.c1',c).onchange=upd;$('.c2',c).onchange=upd;
-      p.onclick=function(){p.disabled=true;sb.rpc('ops_review',{p_id:id,p_ok:true,p_note:null}).then(function(r){if(r.error)throw r.error;return reload('ok','공개했어요. 리딩 모음에 바로 보여요.')}).catch(function(e){flash('bad',errText(e));p.disabled=false})};
+      p.onclick=function(){p.disabled=true;sb.rpc('ops_review',{p_id:id,p_ok:true,p_note:null}).then(function(r){if(r.error)throw r.error;return reload('ok','공개했어요. 리딩 모음에 바로 보여요.',['events','audit','reports'])}).catch(function(e){flash('bad',errText(e));p.disabled=false})};
       $('.rej',c).onclick=function(){var ed=$('.ed',c);ed.classList.remove('hide');ed.innerHTML='<label class="f" style="margin-top:10px"><b>거절 이유</b><input type="text" class="rr" placeholder="예: 출처 영상에서 목표가가 다르게 나와요"></label><button class="btn bad s go">거절하기</button>';
         $('.go',ed).onclick=function(){var r=$('.rr',ed).value.trim();if(!r){flash('warn','거절 이유를 적어 주세요');return}
-          sb.rpc('ops_review',{p_id:id,p_ok:false,p_note:r}).then(function(x){if(x.error)throw x.error;return reload('ok','거절했어요. 이유는 고친 기록에 남아요.')}).catch(function(e){flash('bad',errText(e))})}};
+          sb.rpc('ops_review',{p_id:id,p_ok:false,p_note:r}).then(function(x){if(x.error)throw x.error;return reload('ok','거절했어요. 이유는 고친 기록에 남아요.',['events','audit','reports'])}).catch(function(e){flash('bad',errText(e))})}};
     }
     $('.edit',c).onclick=function(){editForm($('.ed',c),ev,'draft')};
   });
@@ -562,7 +605,7 @@ function editForm(box,e,mode){
       else{var n=num(v);if(n!==e[k]&&n!=null)p[k]=n}});
     if(!Object.keys(p).length){flash('warn','바뀐 내용이 없어요');return}
     var call=mode==='pub'?sb.rpc('ops_correct',{p_id:e.id,p:p,p_reason:($('.why',box).value||'').trim()}):sb.rpc('ops_edit_draft',{p_id:e.id,p:p});
-    call.then(function(r){if(r.error)throw r.error;return reload('ok',mode==='pub'?'정정했어요. 원래 값은 고친 기록에 남았어요.':'고쳤어요.')}).catch(function(x){flash('bad',errText(x))});
+    call.then(function(r){if(r.error)throw r.error;return reload('ok',mode==='pub'?'정정했어요. 원래 값은 고친 기록에 남았어요.':'고쳤어요.',['events','audit','reports'])}).catch(function(x){flash('bad',errText(x))});
   };
 }
 
@@ -690,9 +733,9 @@ function vAdd(m){
     if(t==='buy'&&!(p.buy>0)){flash('warn','구매(매수) 가격은 꼭 적어 주세요');return}
     var ck0=recCheck(p,null);if(ck0.block.length){flash('warn',ck0.block[0]);return}
     var b=$('#asb');b.disabled=true;
-    recPx(p.stock_code).then(function(px){if(!recConfirm(recCheck(p,px).warn)){b.disabled=false;return null}return sb.rpc('ops_add_event',{p:p})}).then(function(r){if(!r)return;if(r.error)throw r.error;
+    recPx(p.stock_code).then(function(px){return recConfirm(recCheck(p,px).warn).then(function(ok){if(!ok){b.disabled=false;return null}return sb.rpc('ops_add_event',{p:p})})}).then(function(r){if(!r)return;if(r.error)throw r.error;
       var ing=d.ingest;S.addDraft={ex:p.expert_id,sk:p.src_kind,sc:p.src_channel};
-      return (ing?sb.rpc('ops_ingest_mark',{p_id:ing,p_status:'used',p_event:r.data}).then(function(){}):Promise.resolve()).then(function(){return reload('ok','검수 대기로 올렸어요: '+exName(p.expert_id)+' · '+pick.name+' '+T[t]+'. 검수 대기에서 공개해 주세요.')});
+      return (ing?sb.rpc('ops_ingest_mark',{p_id:ing,p_status:'used',p_event:r.data}).then(function(){}):Promise.resolve()).then(function(){return reload('ok','검수 대기로 올렸어요: '+exName(p.expert_id)+' · '+pick.name+' '+T[t]+'. 검수 대기에서 공개해 주세요.',['events','audit','ingest'])});
     }).catch(function(e){flash('bad',errText(e));b.disabled=false});
   };
 }
@@ -815,14 +858,14 @@ function vIngest(m){
   var gs=$('#gs');if(gs)gs.onclick=function(ev){ev.preventDefault();go('set')};
   var ia=$('#ignAll');if(ia)ia.onclick=function(){ia.disabled=true;var ids=L.filter(function(p){return pkind(p)==='none'}).map(function(p){return p.id});
     ids.reduce(function(pr,id){return pr.then(function(){return sb.rpc('ops_ingest_mark',{p_id:id,p_status:'ignored'}).then(function(r){if(r.error)throw r.error})})},Promise.resolve())
-     .then(function(){return reload('ok','추천 아닌 글 '+ids.length+'개를 무시했어요.')}).catch(function(e){flash('bad',errText(e));ia.disabled=false})};
+     .then(function(){return reload('ok','추천 아닌 글 '+ids.length+'개를 무시했어요.',['ingest'])}).catch(function(e){flash('bad',errText(e));ia.disabled=false})};
   $$('.card[data-p]',m).forEach(function(c){
     var p=P.find(function(x){return String(x.id)===c.dataset.p}),s=src[p.source_id]||{};
     var base={expert:s.expert_id||null,at:kst(p.posted_at).replace(' ','T'),url:p.url||'',sk:'게시글',sc:s.kind==='kakao'?srcLabel(s):'텔레그램 '+srcLabel(s),ingest:p.id};
     var items=(p.parsed&&p.parsed.items)||[];
     if(items.length)showItems($('.its',c),items,base);
     $('.man',c).onclick=function(){var cur=S.addDraft||{};S.addDraft={ex:base.expert||cur.ex,sk:base.sk,sc:base.sc,at:base.at,url:base.url,text:p.body.slice(0,300),ingest:p.id};go('add');window.scrollTo(0,0)};
-    $('.ign',c).onclick=function(){sb.rpc('ops_ingest_mark',{p_id:p.id,p_status:'ignored'}).then(function(r){if(r.error)throw r.error;return reload('ok','무시했어요. 이 글은 목록에서 빠져요.')}).catch(function(e){flash('bad',errText(e))})};
+    $('.ign',c).onclick=function(){sb.rpc('ops_ingest_mark',{p_id:p.id,p_status:'ignored'}).then(function(r){if(r.error)throw r.error;return reload('ok','무시했어요. 이 글은 목록에서 빠져요.',['ingest'])}).catch(function(e){flash('bad',errText(e))})};
   });
 }
 
@@ -883,12 +926,12 @@ function xDetail(c,x){
   $('.xe',c).onclick=function(){var b=$('.xb',c);b.classList.toggle('hide');if(!b.classList.contains('hide'))expertForm(b,x)};
   $('.xdel',c).onclick=function(){xDelete(c,x)};
   $$('.xtt',c).forEach(function(b){b.onclick=function(){var t=b.dataset.t;if(t===xt)return;var v=Object.assign({},S.xt||{});if(t==='자문역')delete v[x.id];else v[x.id]=t;
-    b.disabled=true;sb.from('site_config').upsert({key:'expert_titles',value:v,updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok',x.name+' 호칭을 \''+t+'\'(으)로 바꿨어요. 사이트에 바로 반영돼요.')}).catch(function(e){b.disabled=false;flash('bad',errText(e))})}});
+    b.disabled=true;sb.from('site_config').upsert({key:'expert_titles',value:v,updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok',x.name+' 호칭을 \''+t+'\'(으)로 바꿨어요. 사이트에 바로 반영돼요.',['cfg'])}).catch(function(e){b.disabled=false;flash('bad',errText(e))})}});
   xPicks($('.xpk',c),x);
   var on=$('.lvon',c),off=$('.lvoff',c);
   if(on)on.onclick=function(){var b=$('.xb',c);b.classList.remove('hide');b.innerHTML='<div class="row" style="margin-top:12px"><label class="f"><b>채널</b><input type="text" class="lc" value="'+esc((x.channels||[])[0]||'')+'"></label><label class="f"><b>방송 제목</b><input type="text" class="lt" placeholder="예: 장중 시황"></label></div><button class="btn p s lgo">방송 중으로 표시</button>';
-    $('.lgo',b).onclick=function(){sb.rpc('ops_set_live',{p_expert:x.id,p_live:{ch:$('.lc',b).value.trim(),title:$('.lt',b).value.trim()}}).then(function(r){if(r.error)throw r.error;return reload('ok',x.name+' 방송 중으로 표시했어요. 끝나면 꼭 "방송 끝남"을 눌러 주세요.')}).catch(function(e){flash('bad',errText(e))})}};
-  if(off)off.onclick=function(){sb.rpc('ops_set_live',{p_expert:x.id,p_live:null}).then(function(r){if(r.error)throw r.error;return reload('ok','방송 중 표시를 껐어요.')}).catch(function(e){flash('bad',errText(e))})};
+    $('.lgo',b).onclick=function(){sb.rpc('ops_set_live',{p_expert:x.id,p_live:{ch:$('.lc',b).value.trim(),title:$('.lt',b).value.trim()}}).then(function(r){if(r.error)throw r.error;return reload('ok',x.name+' 방송 중으로 표시했어요. 끝나면 꼭 "방송 끝남"을 눌러 주세요.',['experts'])}).catch(function(e){flash('bad',errText(e))})}};
+  if(off)off.onclick=function(){sb.rpc('ops_set_live',{p_expert:x.id,p_live:null}).then(function(r){if(r.error)throw r.error;return reload('ok','방송 중 표시를 껐어요.',['experts'])}).catch(function(e){flash('bad',errText(e))})};
 }
 // ── 전문가 화면: 이 전문가의 리딩 종목 (방송 종목 + 직접 올린 기록) 고치기
 function xPickList(x){
@@ -917,14 +960,14 @@ function xPicks(box,x){
   box.innerHTML=h;
   $$('.xpr',box).forEach(function(row){var o=L[+row.dataset.j];
     $('.pe',row).onclick=function(){var f=$('.pfx',row);if(f.innerHTML){f.innerHTML='';return}pickEdit(f,o,x)};
-    $('.pdl',row).onclick=function(){if(!confirm((o.k.stock_name||'히든주')+'을(를) '+pgName(o.ep.program_id)+' '+bcLbl(o.ep.air_date)+' 회차에서 뺄까요?'))return;
-      var ps=(o.ep.picks||[]).slice();ps.splice(o.i,1);epSave(o.ep,ps,'뺐어요: '+(o.k.stock_name||'히든주'))}});
+    $('.pdl',row).onclick=function(){ask({title:'종목 빼기',body:(o.k.stock_name||'히든주')+'을(를) '+pgName(o.ep.program_id)+' '+bcLbl(o.ep.air_date)+' 회차에서 뺄까요?',ok:'빼기',danger:true}).then(function(ok){if(!ok)return;
+      var ps=(o.ep.picks||[]).slice();ps.splice(o.i,1);epSave(o.ep,ps,'뺐어요: '+(o.k.stock_name||'히든주'))})}});
   $$('.card[data-id]',box).forEach(function(c){var e=S.events.find(function(z){return z.id===c.dataset.id});
     $('.re',c).onclick=function(){editForm($('.ed',c),e,e.status==='published'?'pub':'draft')}});
 }
 function epSave(ep,picks,msg){
   var p2={program_id:ep.program_id,air_date:ep.air_date,experts:ep.experts||[],picks:picks,video_url:ep.video_url||'',canceled:!!ep.canceled,published:!!ep.published&&picks.length>0,note:ep.note||''};
-  return sb.rpc('ops_bc_episode_save',{p:p2}).then(function(r){if(r.error)throw r.error;return reload('ok',msg)}).catch(function(e){flash('bad',errText(e))});
+  return sb.rpc('ops_bc_episode_save',{p:p2}).then(function(r){if(r.error)throw r.error;return reload('ok',msg,['bc','experts'])}).catch(function(e){flash('bad',errText(e))});
 }
 function pickEdit(f,o,x){
   var k=o.k,sec=k.kind==='secret',pick=k.stock_name?{code:k.stock_code||'',name:k.stock_name}:null;
@@ -973,7 +1016,7 @@ function xDelete(c,x){
   $('.dcc',b).onclick=function(){b.classList.add('hide');b.innerHTML=''};
   go.onclick=function(){go.disabled=true;var dp=$('.dpk',b);
     sb.rpc('ops_delete_expert',{p_id:x.id,p_drop_picks:!!(dp&&dp.checked)}).then(function(r){if(r.error)throw r.error;var d=r.data||{};S.xSel='';
-      return reload('ok',x.name+' 전문가를 지웠어요.'+(d.rec_events?' 기록 '+d.rec_events+'건':'')+(d.bc_picks?' · 방송 종목 '+d.bc_picks+'개':'')+(d.kept_picks?' · 방송 종목 '+d.kept_picks+'개는 이름만 남겼어요':''))})
+      return reload('ok',x.name+' 전문가를 지웠어요.'+(d.rec_events?' 기록 '+d.rec_events+'건':'')+(d.bc_picks?' · 방송 종목 '+d.bc_picks+'개':'')+(d.kept_picks?' · 방송 종목 '+d.kept_picks+'개는 이름만 남겼어요':''),['experts','events','audit','reports','bc'])})
      .catch(function(e){go.disabled=false;flash('bad',/ops_delete_expert|function|schema cache/i.test(errText(e))?'서버 준비가 아직이에요. update11의 SQL을 먼저 실행해 주세요.':errText(e))})};
 }
 function expertForm(box,x){
@@ -993,7 +1036,7 @@ function expertForm(box,x){
     if(links.some(function(l){return !/^https?:\/\//.test(l.u)})){flash('warn','활동 주소는 https:// 로 시작해야 해요');return}
     var p={id:x.id||$('.fi',box).value.trim(),name:$('.fn',box).value.trim(),style:$('.fs',box).value,status:$('.fh',box).value,channels:sp($('.fc',box).value),tags:sp($('.ft',box).value),intro:$('.fo',box).value.trim(),links:links};
     if(!p.name){flash('warn','이름을 적어 주세요');return}
-    sb.rpc('ops_save_expert',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',(x.id?'저장했어요: ':'등록했어요: ')+p.name)}).catch(function(e){flash('bad',errText(e))});
+    sb.rpc('ops_save_expert',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',(x.id?'저장했어요: ':'등록했어요: ')+p.name,['experts'])}).catch(function(e){flash('bad',errText(e))});
   };
 }
 
@@ -1004,9 +1047,9 @@ function retractForm(box,id){
   box.innerHTML='<label class="f" style="margin-top:10px"><b>철회 이유 (꼭 적어 주세요)</b><input type="text" class="rr" maxlength="200" placeholder="예: 다시보기 확인 결과 다른 종목을 말한 거였어요"></label><div class="acts"><button class="btn bad s go">철회하기</button><button class="btn s no">그만두기</button></div>';
   $('.no',box).onclick=function(){box.classList.add('hide');box.innerHTML=''};
   $('.go',box).onclick=function(){var r=$('.rr',box).value.trim();if(r.length<4){flash('warn','철회 이유를 4자 이상 적어 주세요');return}
-    if(!confirm('이 기록을 철회할까요?\n화면과 성적에서 빠지고, 고친 기록에는 남아요.'))return;
-    var g=this;g.disabled=true;
-    sb.rpc('ops_retract',{p_id:id,p_reason:r}).then(function(x){if(x.error)throw x.error;return reload('ok','철회했어요. 이유는 고친 기록에 남아요.')}).catch(function(e){g.disabled=false;flash('bad',errText(e))});
+    var g=this;ask({title:'기록 철회',body:'이 기록을 철회할까요?\n화면과 성적에서 빠지고, 고친 기록에는 남아요.',ok:'철회하기',danger:true}).then(function(ok){if(!ok)return;g.disabled=true;
+    sb.rpc('ops_retract',{p_id:id,p_reason:r}).then(function(x){if(x.error)throw x.error;return reload('ok','철회했어요. 이유는 고친 기록에 남아요.',['events','audit','reports'])}).catch(function(e){g.disabled=false;flash('bad',errText(e))});
+    });
   };
 }
 
@@ -1165,8 +1208,8 @@ function bcFind(el){
       $('.pe',row).onclick=function(){if(box.innerHTML&&box._m==='pk'){box.innerHTML='';return}box._m='pk';
         var xx=bcExpert(o.k.expert_name||'');pickEdit(box,o,{id:o.k.expert_id||(xx&&xx.id)||null,name:o.k.expert_name||''})};
       $('.po',row).onclick=function(){if(box.innerHTML&&box._m==='ep'){box.innerHTML='';return}box._m='ep';openEp(box,o.ep.program_id+'|'+o.ep.air_date)};
-      $('.pdl',row).onclick=function(){if(!confirm((o.k.stock_name||'히든주')+'을(를) '+pgName(o.ep.program_id)+' '+bcLbl(String(o.ep.air_date))+' 회차에서 뺄까요?'+(o.ep.published?'\n사이트에서도 바로 사라져요.':'')))return;
-        var ps=(o.ep.picks||[]).slice();ps.splice(o.i,1);epSave(o.ep,ps,'뺐어요: '+(o.k.stock_name||'히든주'))}});
+      $('.pdl',row).onclick=function(){ask({title:'종목 빼기',body:(o.k.stock_name||'히든주')+'을(를) '+pgName(o.ep.program_id)+' '+bcLbl(String(o.ep.air_date))+' 회차에서 뺄까요?'+(o.ep.published?'\n사이트에서도 바로 사라져요.':''),ok:'빼기',danger:true}).then(function(ok){if(!ok)return;
+        var ps=(o.ep.picks||[]).slice();ps.splice(o.i,1);epSave(o.ep,ps,'뺐어요: '+(o.k.stock_name||'히든주'))})}});
     var bm=$('.bfm',out);if(bm)bm.onclick=function(){f.n+=30;draw()};
   }
   $('.bfq',el).oninput=function(){var v=this.value;clearTimeout(tm);tm=setTimeout(function(){f.q=v;f.n=30;draw()},200)};
@@ -1202,7 +1245,7 @@ function bindProg(row){
     if(!p.name){flash('warn','프로그램 이름을 써 주세요');return}
     if(p.live_url&&!/^https:\/\//.test(p.live_url)){flash('warn','본방송 주소는 https:// 로 시작해야 해요');return}
     if(!/^[a-z0-9_-]{2,32}$/.test(p.id)){flash('warn','코드는 영문 소문자·숫자 2~32자로 써 주세요 (예: special)');return}
-    b.disabled=true;sb.rpc('ops_bc_program_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',p.name+' 편성을 저장했어요.')}).catch(function(e){b.disabled=false;flash('bad',errText(e))});
+    b.disabled=true;sb.rpc('ops_bc_program_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',p.name+' 편성을 저장했어요.',['bc'])}).catch(function(e){b.disabled=false;flash('bad',errText(e))});
   };
 }
 function stockSearch(inp,ul,onPick){var tm;
@@ -1303,7 +1346,7 @@ function openEp(box,key){
     var vu=$('.vu',box).value.trim();if(vu&&!/^https:\/\//.test(vu)){flash('warn','영상 주소는 https:// 로 시작해야 해요');return}
     var pub=$('.pub',box).checked;if(pub&&!picks.length)pub=false;   /* 종목이 아직 없으면(방송 전 출연자만) 공개 없이 저장 — 종목을 넣고 저장하면 그때 공개돼요 */
     var p2={program_id:pid,air_date:date,experts:names().map(function(n){var x=bcExpert(n);return {id:x?x.id:null,name:n}}),picks:picks,video_url:vu,canceled:$('.cn',box).checked,published:pub,note:$('.nt',box).value.trim()};
-    b.disabled=true;sb.rpc('ops_bc_episode_save',{p:p2}).then(function(r){if(r.error)throw r.error;return reload('ok',p.name+' '+bcLbl(date)+' 회차를 저장했어요.'+(pub?' 사이트에 바로 보여요.':''))}).catch(function(e){b.disabled=false;flash('bad',errText(e))});
+    b.disabled=true;sb.rpc('ops_bc_episode_save',{p:p2}).then(function(r){if(r.error)throw r.error;return reload('ok',p.name+' '+bcLbl(date)+' 회차를 저장했어요.'+(pub?' 사이트에 바로 보여요.':''),['bc','experts'])}).catch(function(e){b.disabled=false;flash('bad',errText(e))});
   };
 }
 // ── 텍스트로 한 번에 넣기: 엑셀·구글시트에서 복사한 표(탭) · AI가 준 표(| 칸 |) · CSV를 붙여 넣으면 회차·전문가·종목을 자동으로 채워요
@@ -1409,7 +1452,7 @@ function bpSave(){
   var eps=BP.eps.slice(),done=0,fail=[];
   function nm(n){return BP.nameMap[n]||n}
   function one(){
-    if(!eps.length){BP.busy=false;return reload(fail.length?'warn':'ok',done+'개 회차를 저장했어요.'+(fail.length?' 저장 못 한 회차: '+fail.join(' / '):'')+(BP.pub?' 사이트에 바로 보여요.':'')).then(function(){if(!fail.length){var t=$('#bp-t');if(t)t.value='';var o=$('#bp-out');if(o)o.innerHTML=''}})}
+    if(!eps.length){BP.busy=false;return reload(fail.length?'warn':'ok',done+'개 회차를 저장했어요.'+(fail.length?' 저장 못 한 회차: '+fail.join(' / '):'')+(BP.pub?' 사이트에 바로 보여요.':''),['bc','experts']).then(function(){if(!fail.length){var t=$('#bp-t');if(t)t.value='';var o=$('#bp-out');if(o)o.innerHTML=''}})}
     var e=eps.shift(),ex=(S.bcE||[]).filter(function(z){return z.program_id===e.p.id&&z.air_date===e.date})[0]||{};
     var picks=e.picks.map(function(k){var c=BP.codes[k.stock_name],x=nm(k.expert_name),sn=c?c.name:k.stock_name,
         old=(ex.picks||[]).filter(function(o){return bcNorm(o.expert_name)===bcNorm(x)&&(o.stock_name===sn||(c&&o.stock_code===c.code))})[0]||{},xr=bcExpert(x);
@@ -1421,7 +1464,7 @@ function bpSave(){
   }
   one();
 }
-setInterval(function(){try{if(S.tab==='bc'&&!document.querySelector('#main .bcx .rf')&&!document.querySelector('#main .pfx .pkr')&&!document.querySelector('#main input:focus')&&!document.querySelector('#main textarea:focus')&&!(document.getElementById('bp-t')&&document.getElementById('bp-t').value)&&!BP.busy)vBc($('#main'))}catch(e){}},60000);
+setInterval(function(){try{if(S.tab==='bc'&&!document.querySelector('#main .bcx .rf')&&!document.querySelector('#main .pfx .pkr')&&!document.querySelector('#main input:focus')&&!document.querySelector('#main textarea:focus')&&!(document.getElementById('bp-t')&&document.getElementById('bp-t').value)&&!BP.busy){var y0=window.scrollY;vBc($('#main'));window.scrollTo(0,y0)}}catch(e){}},60000);
 
 // ── 설정
 function pubSrc(){return (S.sources||[]).filter(function(x){return x.kind!=='tg_user'})}
@@ -1460,12 +1503,12 @@ function pcHTML(){
 }
 function bindCollect(m){
   $$('[data-sw]',m).forEach(function(b){b.onclick=function(){var k=b.dataset.sw,p={};p[k]=!(S.collect||{})[k];b.disabled=true;
-    sb.rpc('ops_collect_set',{p:p}).then(function(r){if(r.error)throw r.error;S.collect=r.data;return reload('ok',({public:'공개 채널 자동 수집',pc:'PC 수집기',ai:'글 AI 해석'})[k]+'을(를) '+(p[k]?'켰어요.':'껐어요.'))}).catch(function(e){flash('bad',errText(e));b.disabled=false})}});
+    sb.rpc('ops_collect_set',{p:p}).then(function(r){if(r.error)throw r.error;S.collect=r.data;return reload('ok',({public:'공개 채널 자동 수집',pc:'PC 수집기',ai:'글 AI 해석'})[k]+'을(를) '+(p[k]?'켰어요.':'껐어요.'),['cfg'])}).catch(function(e){flash('bad',errText(e));b.disabled=false})}});
 }
 function bindPc(m){
   var rq=$('#rq');if(rq){var tm;rq.oninput=function(){var v=rq.value;clearTimeout(tm);tm=setTimeout(function(){S.rf.q=v;vSet(m);var i=$('#rq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}}
   onChips(m,'rk',function(v){S.rf.k=v;vSet(m)});
-  var save=function(p,msg){return sb.rpc('ops_tg_room_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg)}).catch(function(e){flash('bad',errText(e))})};
+  var save=function(p,msg){return sb.rpc('ops_tg_room_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg,['rooms'])}).catch(function(e){flash('bad',errText(e))})};
   $$('.room[data-c]',m).forEach(function(c){
     var cid=c.dataset.c,r=(S.rooms||[]).filter(function(x){return String(x.chat_id)===cid})[0],s=(S.sources||[]).filter(function(x){return x.kind==='tg_user'&&String(x.chat_id)===cid})[0];
     var rx=$('.rx',c);if(rx)rx.onclick=function(){save({chat_id:cid,expert_id:s.expert_id,senders:s.senders||[],active:false},r.title+' 수집을 멈췄어요.')};
@@ -1537,11 +1580,11 @@ function vBcai(m){
       (j.status!=='dismissed'&&j.status!=='applied'?'<button class="btn s bad jx">무시</button>':'')+'</div><div class="jbox bcx"></div></div></div>';
   });
   m.innerHTML=h;
-  $('#bvt').onclick=function(){var v=Object.assign({},S.bcv,{on:S.bcv.on===false});sb.from('site_config').upsert({key:'bc_video',value:v,updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok','자동으로 찾기를 '+(v.on?'켰어요.':'껐어요.'))}).catch(function(e){flash('bad',errText(e))})};
+  $('#bvt').onclick=function(){var v=Object.assign({},S.bcv,{on:S.bcv.on===false});sb.from('site_config').upsert({key:'bc_video',value:v,updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok','자동으로 찾기를 '+(v.on?'켰어요.':'껐어요.'),['cfg'])}).catch(function(e){flash('bad',errText(e))})};
   var busy=function(b,t){b.disabled=true;b.textContent=t};
   $('#bgo2').onclick=function(){var b=$('#bgo2'),u=$('#bu').value.trim(),p=$('#bp').value,d=$('#bd').value.trim();
     if(!u||!p||!/^\d{4}-\d{2}-\d{2}$/.test(d)){flash('warn','주소, 프로그램, 방송 날짜(2026-10-28 모양)를 모두 넣어 주세요');return}
-    busy(b,'분석 중… (1~2분)');fnCall('bc-video',{action:'add',url:u,program_id:p,air_date:d}).then(function(r){return reload('ok',r.partial?r.msg:'분석했어요. 종목 '+(r.picks||0)+'개를 찾았어요. 아래에서 확인해 주세요.')}).catch(function(e){b.disabled=false;b.textContent='분석하기';flash('bad','분석하지 못했어요: '+errText(e))})};
+    busy(b,'분석 중… (1~2분)');fnCall('bc-video',{action:'add',url:u,program_id:p,air_date:d}).then(function(r){return reload('ok',r.partial?r.msg:'분석했어요. 종목 '+(r.picks||0)+'개를 찾았어요. 아래에서 확인해 주세요.',['bc','experts'])}).catch(function(e){b.disabled=false;b.textContent='분석하기';flash('bad','분석하지 못했어요: '+errText(e))})};
   $('#btgo').onclick=function(){var b=$('#btgo'),out=$('#btout'),txt=$('#btx').value;
     if(!txt.trim()){flash('warn','정리 글을 붙여 넣어 주세요');return}
     var head=bctHead(txt),p=$('#btp').value||head.pid,d=($('#btd').value||'').trim()||head.date;
@@ -1552,7 +1595,7 @@ function vBcai(m){
       b.textContent='넣는 중…';
       return bctApply(p,d,res).then(function(r){
         var miss=res.picks.filter(function(x){return x.stock_name&&!x.stock_code}).map(function(x){return x.stock_name});
-        return reload('ok',progName(p)+' '+d+' 회차에 넣었어요 · 전문가 '+res.experts.length+'명 · 종목 '+r.added+'개 추가'+(r.updated?' · '+r.updated+'개 갱신':'')+(miss.length?' · 종목코드 확인 필요: '+miss.join(', '):'')+'. \'방송\' 탭에서 확인한 뒤 공개해 주세요.');
+        return reload('ok',progName(p)+' '+d+' 회차에 넣었어요 · 전문가 '+res.experts.length+'명 · 종목 '+r.added+'개 추가'+(r.updated?' · '+r.updated+'개 갱신':'')+(miss.length?' · 종목코드 확인 필요: '+miss.join(', '):'')+'. \'방송\' 탭에서 확인한 뒤 공개해 주세요.',['bc','experts']);
       });
     }).catch(function(e){b.disabled=false;b.textContent='분석해서 회차에 넣기';flash('bad','넣지 못했어요: '+errText(e))});
   };
@@ -1560,14 +1603,15 @@ function vBcai(m){
     var id=+card.dataset.j,j=jobs.find(function(x){return x.id===id});
     var jr=card.querySelector('.jr'),jx=card.querySelector('.jx'),ja=card.querySelector('.ja');
     if(jr)jr.onclick=function(){
-      if(j&&j.result&&j.result.edited_at&&!confirm('다시 분석하면 직접 고친 내용이 새 분석 결과로 바뀌어요. 계속할까요?'))return;
-      var go=function(){busy(jr,'분석 중… (1~2분)');return fnCall('bc-video',{action:'analyze',id:id}).then(function(r){return reload('ok',r.partial?r.msg:'분석했어요. 종목 '+(r.picks||0)+'개를 찾았어요.')}).catch(function(e){jr.disabled=false;jr.textContent='다시 분석';flash('bad','분석하지 못했어요: '+errText(e))})};
+      if(j&&j.result&&j.result.edited_at&&!jr.__ok){ask({title:'다시 분석',body:'다시 분석하면 직접 고친 내용이 새 분석 결과로 바뀌어요. 계속할까요?',ok:'다시 분석',danger:true}).then(function(ok){if(ok){jr.__ok=1;jr.onclick()}});return}
+      jr.__ok=0;
+      var go=function(){busy(jr,'분석 중… (1~2분)');return fnCall('bc-video',{action:'analyze',id:id}).then(function(r){return reload('ok',r.partial?r.msg:'분석했어요. 종목 '+(r.picks||0)+'개를 찾았어요.',['bc','experts'])}).catch(function(e){jr.disabled=false;jr.textContent='다시 분석';flash('bad','분석하지 못했어요: '+errText(e))})};
       var jp=card.querySelector('.jp'),jd=card.querySelector('.jd');
       if(jp){var p=jp.value,d=(jd.value||'').trim();if(!p||!/^\d{4}-\d{2}-\d{2}$/.test(d)){flash('warn','프로그램과 방송 날짜를 골라 주세요');return}
         sb.from('bc_ai_jobs').update({program_id:p,air_date:d,status:'new',updated_at:new Date().toISOString()}).eq('id',id).then(function(r){if(r.error)throw r.error;return go()}).catch(function(e){flash('bad',errText(e))});return}
       go();
     };
-    if(jx)jx.onclick=function(){sb.from('bc_ai_jobs').update({status:'dismissed',updated_at:new Date().toISOString()}).eq('id',id).then(function(r){if(r.error)throw r.error;return reload('ok','무시했어요.')}).catch(function(e){flash('bad',errText(e))})};
+    if(jx)jx.onclick=function(){sb.from('bc_ai_jobs').update({status:'dismissed',updated_at:new Date().toISOString()}).eq('id',id).then(function(r){if(r.error)throw r.error;return reload('ok','무시했어요.',['bc'])}).catch(function(e){flash('bad',errText(e))})};
     if(ja)ja.onclick=function(){bcaiApply(j,j.result||{},ja)};
     var jed=card.querySelector('.jed'),jep=card.querySelector('.jep'),jb=card.querySelector('.jbox');
     if(jed)jed.onclick=function(){if(jb.innerHTML&&jb._m==='ed'){jb.innerHTML='';return}jb._m='ed';bcaiEdit(jb,j)};
@@ -1587,7 +1631,7 @@ function bcaiApply(j,res,btn){
   var t0=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='넣는 중…'}
   return sb.rpc('ops_bc_episode_save',{p:{program_id:j.program_id,air_date:j.air_date,experts:xs,picks:ps,video_url:ep.video_url||j.video_url,canceled:!!ep.canceled,published:!!ep.published,note:ep.note||''}}).then(function(r){
     if(r.error)throw r.error;return sb.from('bc_ai_jobs').update({status:'applied',updated_at:new Date().toISOString()}).eq('id',j.id);
-  }).then(function(r){if(r&&r.error)throw r.error;return reload('ok','회차에 넣었어요 (종목 '+added+'개 추가). \'방송\' 탭에서 확인한 뒤 공개해 주세요.')}).catch(function(e){if(btn){btn.disabled=false;btn.textContent=t0}flash('bad','넣지 못했어요: '+errText(e))});
+  }).then(function(r){if(r&&r.error)throw r.error;return reload('ok','회차에 넣었어요 (종목 '+added+'개 추가). \'방송\' 탭에서 확인한 뒤 공개해 주세요.',['bc','experts'])}).catch(function(e){if(btn){btn.disabled=false;btn.textContent=t0}flash('bad','넣지 못했어요: '+errText(e))});
 }
 // ── 텍스트로 넣기: 방송 정리 글(유튜브 AI 요약 등)을 규칙으로 읽어 회차에 넣어요 (AI 호출 없음)
 // 첫 줄 '11/23 고수외전' → 날짜·프로그램 / '1. 김호영 전문가 (…)' → 전문가 / '① 종목 (설명)' → 종목 / '매수가: · 목표가: · 손절가: · 매도가:' → 가격
@@ -1758,7 +1802,7 @@ function bcaiEdit(box,j){
   }
   function save(){var r2=collect();if(!r2)return Promise.resolve(null);
     return Promise.resolve(sb.from('bc_ai_jobs').update({result:r2,updated_at:new Date().toISOString()}).eq('id',j.id)).then(function(r){if(r.error)throw r.error;j.result=r2;return r2})}
-  $('.jsv',box).onclick=function(){var b=this;b.disabled=true;save().then(function(r2){if(!r2){b.disabled=false;return}return reload('ok','고친 내용을 저장했어요. 확인한 뒤 \'회차에 넣기\'를 눌러 주세요.')}).catch(function(e){b.disabled=false;flash('bad','저장하지 못했어요: '+errText(e))})};
+  $('.jsv',box).onclick=function(){var b=this;b.disabled=true;save().then(function(r2){if(!r2){b.disabled=false;return}return reload('ok','고친 내용을 저장했어요. 확인한 뒤 \'회차에 넣기\'를 눌러 주세요.',['bc','experts'])}).catch(function(e){b.disabled=false;flash('bad','저장하지 못했어요: '+errText(e))})};
   $('.jsa',box).onclick=function(){var b=this;b.disabled=true;save().then(function(r2){if(!r2){b.disabled=false;return}if(!r2.picks.length){b.disabled=false;flash('warn','넣을 종목이 없어요');return}return bcaiApply(j,r2,b)}).catch(function(e){b.disabled=false;flash('bad','저장하지 못했어요: '+errText(e))})};
 }
 
@@ -1789,7 +1833,7 @@ function vHelp(m){
     '<div class="card">'+HELP_DEF.map(function(x){return '<label class="f"><b>'+esc(HELP_LABEL[x[0]]||x[0])+'</b><textarea class="hp" data-k="'+esc(x[0])+'" maxlength="200" placeholder="'+esc(x[1])+'">'+esc(o[x[0]]||'')+'</textarea></label>'}).join('')+
     '<button class="btn p" id="hsv">저장하기</button></div>';
   $('#hsv').onclick=function(){var v={};$$('.hp',m).forEach(function(t){var x=t.value.trim();if(x)v[t.dataset.k]=x.slice(0,200)});
-    sb.from('site_config').upsert({key:'help',value:v,updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok','저장했어요. 사이트를 새로 열면 바뀐 설명이 보여요.')}).catch(function(e){flash('bad','저장하지 못했어요: '+errText(e))})};
+    sb.from('site_config').upsert({key:'help',value:v,updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok','저장했어요. 사이트를 새로 열면 바뀐 설명이 보여요.',['cfg'])}).catch(function(e){flash('bad','저장하지 못했어요: '+errText(e))})};
 }
 
 // ── 오늘의 5줄: 평일 아침 7:30 AI가 자동으로 만들어요 (서버 morning-brief). 여기서는 확인 · 다시 만들기 · 내리기만 해요
@@ -1810,10 +1854,10 @@ function vBrief(m){
     sb.functions.invoke('morning-brief',{body:{}}).then(function(r){
       var d=r.data;if(r.error&&r.error.context&&r.error.context.json){return r.error.context.json().then(function(j){throw new Error(j.msg||r.error.message)})}
       if(r.error)throw r.error;if(!d||!d.ok)throw new Error((d&&d.msg)||'만들지 못했어요');
-      return reload('ok','오늘의 5줄을 새로 만들었어요 ('+d.lines+'줄). 사이트 홈에 바로 보여요.')
+      return reload('ok','오늘의 5줄을 새로 만들었어요 ('+d.lines+'줄). 사이트 홈에 바로 보여요.',['cfg'])
     }).catch(function(e){bt.disabled=false;bt.textContent='지금 다시 만들기';var t=errText(e);flash('bad','만들지 못했어요: '+(/credit balance/i.test(t)?'AI(Anthropic) 크레딧이 부족해요. 결제 후 다시 눌러 주세요.':t))})};
-  var dl=$('#bdl');if(dl)dl.onclick=function(){if(!confirm('사이트 홈에서 오늘의 5줄을 내릴까요? 그 전 5줄이 대신 보여요.'))return;
-    sb.from('site_config').upsert({key:'daily_brief',value:{cur:prev||null,prev:null},updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok','내렸어요.')}).catch(function(e){flash('bad','내리지 못했어요: '+errText(e))})};
+  var dl=$('#bdl');if(dl)dl.onclick=function(){ask({title:'오늘의 5줄 내리기',body:'사이트 홈에서 오늘의 5줄을 내릴까요? 그 전 5줄이 대신 보여요.',ok:'내리기',danger:true}).then(function(ok){if(!ok)return;
+    sb.from('site_config').upsert({key:'daily_brief',value:{cur:prev||null,prev:null},updated_at:new Date().toISOString()},{onConflict:'key'}).then(function(r){if(r.error)throw r.error;return reload('ok','내렸어요.',['cfg'])}).catch(function(e){flash('bad','내리지 못했어요: '+errText(e))})})};
 }
 
 function vSet(m){
@@ -1832,14 +1876,14 @@ function vSet(m){
   '<div class="card"><div class="sw"><b>지금: '+(pd.on?'켜짐':'꺼짐')+'</b>'+(pd.source?'<span class="tag">출처 '+esc(pd.source)+'</span>':'')+'<button class="btn s" id="pt" style="margin-left:auto">'+(pd.on?'끄기':'켜기')+'</button></div>'+
   (pd.on?'':'<div class="msg warn" style="margin-bottom:0">켜기 전에 시세 이용계약과 출처 표시 조건을 꼭 확인해 주세요.</div>')+'</div>';
   var role=function(on){var em=$('#oe').value.trim();if(!em){flash('warn','이메일을 적어 주세요');return}
-    sb.rpc('ops_set_role',{p_email:em,p_admin:on}).then(function(r){if(r.error)throw r.error;return reload('ok',em+(on?' 에게 운영자 권한을 줬어요.':' 의 운영자 권한을 뺐어요.'))}).catch(function(e){flash('bad',errText(e))})};
-  var saveSrc=function(p,msg){sb.rpc('ops_ingest_source_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg)}).catch(function(e){flash('bad',errText(e))})};
+    sb.rpc('ops_set_role',{p_email:em,p_admin:on}).then(function(r){if(r.error)throw r.error;return reload('ok',em+(on?' 에게 운영자 권한을 줬어요.':' 의 운영자 권한을 뺐어요.'),['cfg'])}).catch(function(e){flash('bad',errText(e))})};
+  var saveSrc=function(p,msg){sb.rpc('ops_ingest_source_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg,['ingest'])}).catch(function(e){flash('bad',errText(e))})};
   $('#ta').onclick=function(){var h=$('#th').value.trim();if(!h){flash('warn','채널 주소를 적어 주세요');return}if(!$('#tx').value){flash('warn','어느 전문가의 채널인지 골라 주세요');return}saveSrc({handle:h,expert_id:$('#tx').value,active:true},'채널을 추가했어요. 10분 안에 최근 글 5개부터 모아요.')};
   $$('.tg',m).forEach(function(b){b.onclick=function(){saveSrc({handle:b.dataset.h,expert_id:b.dataset.x,active:b.dataset.on==='1'},b.dataset.on==='1'?'다시 모아요.':'멈췄어요.')}});
   combo($('#tx'));
   $('#og').onclick=function(){role(true)};$('#or').onclick=function(){role(false)};
   bindCollect(m);bindPc(m);
-  $('#pt').onclick=function(){if(!pd.on&&!confirm('시세 이용계약(코스콤)을 맺었나요? 계약 없이 켜면 거래소 데이터를 무단으로 보여 주게 돼요.'))return;sb.rpc('ops_price_display',{p_on:!pd.on}).then(function(r){if(r.error)throw r.error;return reload('ok','시세 표시를 '+(pd.on?'껐어요.':'켰어요.'))}).catch(function(e){flash('bad',errText(e))})};
+  $('#pt').onclick=function(){var run=function(){sb.rpc('ops_price_display',{p_on:!pd.on}).then(function(r){if(r.error)throw r.error;return reload('ok','시세 표시를 '+(pd.on?'껐어요.':'켰어요.'),['cfg'])}).catch(function(e){flash('bad',errText(e))})};if(pd.on){run();return}ask({title:'시세 표시 켜기',body:'시세 이용계약(코스콤)을 맺었나요? 계약 없이 켜면 거래소 데이터를 무단으로 보여 주게 돼요.',ok:'계약했어요, 켜기',danger:true}).then(function(ok){if(ok)run()})};
 }
 
 sb.auth.getSession().then(function(r){if(r.data&&r.data.session)return start();viewLogin()}).catch(function(){viewLogin()});
