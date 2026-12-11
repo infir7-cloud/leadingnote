@@ -213,6 +213,7 @@ function combo(sel,what){
 /* (12/11) 브라우저 기본 확인창·입력창 대신 화면 안 창이에요. 확인=true · 취소=false, 입력칸이 있으면 쓴 글 · 취소=null.
    Esc=취소 · Enter=확인 · 바깥을 누르면 취소. ops-note.js · ops-p9.js 도 window.opsAsk 로 같이 써요 */
 function ask(o){
+  if(document.querySelector('.askbg'))return Promise.resolve(o.input?null:false); /* 두 번 눌러 창이 겹쳐 뜨지 않게 */
   return new Promise(function(res){
     var bg=document.createElement('div');bg.className='askbg';
     bg.innerHTML='<div class="ask" role="dialog" aria-modal="true"><h3>'+esc(o.title||'확인해 주세요')+'</h3>'+(o.body?'<p>'+esc(o.body).replace(/\n/g,'<br>')+'</p>':'')+
@@ -221,7 +222,7 @@ function ask(o){
     var prev=document.activeElement;
     function done(v){document.removeEventListener('keydown',key,true);bg.remove();try{prev&&prev.focus&&prev.focus({preventScroll:true})}catch(e){}res(v)}
     function val(){var i=bg.querySelector('input');return i?i.value:true}
-    function key(e){if(e.key==='Escape'){e.preventDefault();done(o.input?null:false)}else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();done(val())}}
+    function key(e){if(e.key==='Escape'){e.preventDefault();done(o.input?null:false)}else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();var no=e.target&&e.target.getAttribute&&e.target.getAttribute('data-k')==='no';done(no?(o.input?null:false):val())}}
     bg.addEventListener('click',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-k');if(e.target===bg||k==='no')done(o.input?null:false);else if(k==='ok')done(val())});
     document.addEventListener('keydown',key,true);
     document.body.appendChild(bg);
@@ -358,19 +359,20 @@ function go(t){S.tab=t;try{history.replaceState(null,'','#'+t)}catch(e){}$('#fla
 
 /* (12/11 최적화) 저장할 때마다 조회 18개를 전부 다시 받던 걸, 바뀐 묶음만 받게 했어요.
    묶음: cfg(사이트 설정 6개를 한 번에) · experts · events(기록·종목명·운영자 이메일) · audit · reports · ingest(가져온 글·출처) · rooms(텔레그램 방·수집기 신호) · bc(방송표·회차·AI 작업)
-   인자를 안 주면 전부 받아요(처음 열 때·로그인 직후) */
-var ALLG=['cfg','experts','events','audit','reports','ingest','rooms','bc'];
+   인자를 안 주면 전부 받아요(처음 열 때·로그인 직후).
+   운영 서버 함수는 거의 다 고친 기록(rec_audit)을 남기니, 묶음을 주면 audit 는 항상 같이 받아요. people = 운영자 명단(이메일) */
+var ALLG=['cfg','experts','events','people','audit','reports','ingest','rooms','bc'];
 var CFGK=['price_display','collect','daily_brief','help','bc_video','expert_titles'];
 function loadAll(groups){
-  var want={};(groups&&groups.length?groups:ALLG).forEach(function(k){want[k]=1});
+  var want={};(groups&&groups.length?groups.concat(['audit']):ALLG).forEach(function(k){want[k]=1});
   var jobs=[];
   function put(k,p){jobs.push(Promise.resolve(p).then(function(r){return {k:k,r:r}}))}
   if(want.cfg)put('cfg',sb.from('site_config').select('key,value').in('key',CFGK));
   if(want.experts)put('experts',sb.from('experts').select('*').order('name'));
   if(want.events){
     put('events',sb.from('rec_events').select('*').order('at',{ascending:false}).order('entered_at',{ascending:false}).limit(2000));
-    put('people',sb.rpc('ops_people'));
   }
+  if(want.events||want.people)put('people',sb.rpc('ops_people'));
   if(want.audit)put('audit',sb.from('rec_audit').select('*').order('at',{ascending:false}).limit(200));
   if(want.reports)put('reports',sb.from('rec_reports').select('*').order('created_at',{ascending:false}).limit(500));
   if(want.ingest){
@@ -1016,7 +1018,7 @@ function xDelete(c,x){
   $('.dcc',b).onclick=function(){b.classList.add('hide');b.innerHTML=''};
   go.onclick=function(){go.disabled=true;var dp=$('.dpk',b);
     sb.rpc('ops_delete_expert',{p_id:x.id,p_drop_picks:!!(dp&&dp.checked)}).then(function(r){if(r.error)throw r.error;var d=r.data||{};S.xSel='';
-      return reload('ok',x.name+' 전문가를 지웠어요.'+(d.rec_events?' 기록 '+d.rec_events+'건':'')+(d.bc_picks?' · 방송 종목 '+d.bc_picks+'개':'')+(d.kept_picks?' · 방송 종목 '+d.kept_picks+'개는 이름만 남겼어요':''),['experts','events','audit','reports','bc'])})
+      return reload('ok',x.name+' 전문가를 지웠어요.'+(d.rec_events?' 기록 '+d.rec_events+'건':'')+(d.bc_picks?' · 방송 종목 '+d.bc_picks+'개':'')+(d.kept_picks?' · 방송 종목 '+d.kept_picks+'개는 이름만 남겼어요':''),['experts','events','audit','reports','bc','ingest'])})
      .catch(function(e){go.disabled=false;flash('bad',/ops_delete_expert|function|schema cache/i.test(errText(e))?'서버 준비가 아직이에요. update11의 SQL을 먼저 실행해 주세요.':errText(e))})};
 }
 function expertForm(box,x){
@@ -1508,7 +1510,7 @@ function bindCollect(m){
 function bindPc(m){
   var rq=$('#rq');if(rq){var tm;rq.oninput=function(){var v=rq.value;clearTimeout(tm);tm=setTimeout(function(){S.rf.q=v;vSet(m);var i=$('#rq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}}
   onChips(m,'rk',function(v){S.rf.k=v;vSet(m)});
-  var save=function(p,msg){return sb.rpc('ops_tg_room_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg,['rooms'])}).catch(function(e){flash('bad',errText(e))})};
+  var save=function(p,msg){return sb.rpc('ops_tg_room_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg,['rooms','ingest'])}).catch(function(e){flash('bad',errText(e))})};
   $$('.room[data-c]',m).forEach(function(c){
     var cid=c.dataset.c,r=(S.rooms||[]).filter(function(x){return String(x.chat_id)===cid})[0],s=(S.sources||[]).filter(function(x){return x.kind==='tg_user'&&String(x.chat_id)===cid})[0];
     var rx=$('.rx',c);if(rx)rx.onclick=function(){save({chat_id:cid,expert_id:s.expert_id,senders:s.senders||[],active:false},r.title+' 수집을 멈췄어요.')};
@@ -1876,7 +1878,7 @@ function vSet(m){
   '<div class="card"><div class="sw"><b>지금: '+(pd.on?'켜짐':'꺼짐')+'</b>'+(pd.source?'<span class="tag">출처 '+esc(pd.source)+'</span>':'')+'<button class="btn s" id="pt" style="margin-left:auto">'+(pd.on?'끄기':'켜기')+'</button></div>'+
   (pd.on?'':'<div class="msg warn" style="margin-bottom:0">켜기 전에 시세 이용계약과 출처 표시 조건을 꼭 확인해 주세요.</div>')+'</div>';
   var role=function(on){var em=$('#oe').value.trim();if(!em){flash('warn','이메일을 적어 주세요');return}
-    sb.rpc('ops_set_role',{p_email:em,p_admin:on}).then(function(r){if(r.error)throw r.error;return reload('ok',em+(on?' 에게 운영자 권한을 줬어요.':' 의 운영자 권한을 뺐어요.'),['cfg'])}).catch(function(e){flash('bad',errText(e))})};
+    sb.rpc('ops_set_role',{p_email:em,p_admin:on}).then(function(r){if(r.error)throw r.error;return reload('ok',em+(on?' 에게 운영자 권한을 줬어요.':' 의 운영자 권한을 뺐어요.'),['people'])}).catch(function(e){flash('bad',errText(e))})};
   var saveSrc=function(p,msg){sb.rpc('ops_ingest_source_save',{p:p}).then(function(r){if(r.error)throw r.error;return reload('ok',msg,['ingest'])}).catch(function(e){flash('bad',errText(e))})};
   $('#ta').onclick=function(){var h=$('#th').value.trim();if(!h){flash('warn','채널 주소를 적어 주세요');return}if(!$('#tx').value){flash('warn','어느 전문가의 채널인지 골라 주세요');return}saveSrc({handle:h,expert_id:$('#tx').value,active:true},'채널을 추가했어요. 10분 안에 최근 글 5개부터 모아요.')};
   $$('.tg',m).forEach(function(b){b.onclick=function(){saveSrc({handle:b.dataset.h,expert_id:b.dataset.x,active:b.dataset.on==='1'},b.dataset.on==='1'?'다시 모아요.':'멈췄어요.')}});
