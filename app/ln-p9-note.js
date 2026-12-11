@@ -92,7 +92,7 @@
       '<button class="p9-link" data-p9n="howtheme">어떻게 셌나요' + IC.chev + '</button>' +
       '<div class="p9-list">' + o.list.map(function (s) {
         var multi = s.ops.buy && s.ops.sell;
-        return '<button class="p9-row" data-p9n="stock|' + esc(s.code) + '|' + esc(s.name) + '"><span class="p9-m"><b>' + (s.hid ? '<span class="p9-tag p9-tag--hid">히든주</span>' : '') + esc(s.name) + (s.guessed ? ' (추정)' : '') + (multi ? ' <span class="p9-tag">의견 갈림</span>' : '') + '</b><span>' + (see ? md(s.last) + ' · ' + esc(s.p || '') + (s.x ? ' · ' + esc(s.x) : '') : '최근 ' + BIZ_DAYS + '일 ' + s.n + '회') + '</span></span><span class="p9-r">' + IC.chev + '</span></button>';
+        return '<button class="p9-row" data-p9n="stock|' + esc(s.code) + '|' + esc(s.name) + '"><span class="p9-m"><b>' + (s.hid ? '<span class="p9-tag p9-tag--hid">히든주</span>' : '') + esc(s.name) + (multi ? ' <span class="p9-tag">의견 갈림</span>' : '') + '</b><span>' + (see ? md(s.last) + ' · ' + esc(s.p || '') + (s.x ? ' · ' + esc(s.x) : '') : '최근 ' + BIZ_DAYS + '일 ' + s.n + '회') + '</span></span><span class="p9-r">' + IC.chev + '</span></button>';
       }).join('') + '</div><p class="p9-note">' + esc(L.DISC) + '</p>';
   };
   var HOW_THEME = '<div class="p9-dl"><div><dt>기간</dt><dd>최근 ' + BIZ_DAYS + '영업일 방송에서 나온 종목만 셌어요.</dd></div><div><dt>N종목</dt><dd>서로 다른 종목 수예요. 같은 종목이 여러 번 나와도 1종목이고, 목록에는 종목마다 가장 최근 방송 1건만 보여요.</dd></div><div><dt>테마</dt><dd>방송에 나온 종목에만 리딩노트가 직접 붙인 테마예요. 2종목 이상 나온 테마만 카드로 보여요.</dd></div><div><dt>뺀 것</dt><dd>「기타」 테마와 히든 종목(로그인 전)은 빼요. 방송 내용으로 추정한 종목은 건수에는 넣어요.</dd></div></div>';

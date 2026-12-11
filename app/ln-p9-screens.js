@@ -103,7 +103,7 @@
   function epCard(w, e) {
     var p = L.prog(e.program_id) || {}, u = L.officialUrl(e), n = L.pickCount(e), seen = {}, sp = L.shownPicks(e).filter(function (k) { if (seen[k.stock_code]) return false; seen[k.stock_code] = 1; return true; }), split = splitCodes(e);
     var chips = e.locked ? '<div class="p9-stk"><span class="lk">' + IC.lock + '종목 ' + n + '개 · 잠금</span></div>' :
-      '<div class="p9-stk">' + sp.slice(0, 6).map(function (k) { return '<button data-a="p9" data-v="stock|' + esc(k.stock_code) + '|' + esc(k.stock_name) + '"' + (L.isHidden(k) ? ' class="hid"' : '') + '>' + (L.isHidden(k) ? '[히든] ' : '') + esc(k.stock_name) + (k.guessed ? ' (추정)' : '') + '</button>'; }).join('') + (sp.length > 6 ? '<span class="lk">+' + (sp.length - 6) + '</span>' : '') + '</div>';
+      '<div class="p9-stk">' + sp.slice(0, 6).map(function (k) { return '<button data-a="p9" data-v="stock|' + esc(k.stock_code) + '|' + esc(k.stock_name) + '"' + (L.isHidden(k) ? ' class="hid"' : '') + '>' + (L.isHidden(k) ? '[히든] ' : '') + esc(k.stock_name) + '</button>'; }).join('') + (sp.length > 6 ? '<span class="lk">+' + (sp.length - 6) + '</span>' : '') + '</div>';
     return '<article class="p9-card p9-ep"><div class="p9-ep-top"><b>' + WD[L.wdOf(e.air_date)] + ' ' + md(e.air_date) + '</b>' + (u ? '<a class="p9-link" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + IC.play + ' 다시 보기' + IC.out + '</a>' : '') + '</div>' +
       '<span class="p9-note">' + esc(p.name || '') + (L.lineup(e).length ? ' · 출연 ' + esc(L.lineup(e).join(' · ')) : '') + '</span>' +
       (e.published ? chips : '<p class="p9-note">방송이 끝나고 1시간 안에 정리돼요.</p>') +
@@ -150,8 +150,8 @@
       body = '<div class="p9-card"><div class="p9-h"><b>방송 종목 ' + sp.length + '</b>' + (split.length ? '<small>의견이 갈린 종목 ' + split.length + '개</small>' : '') + '</div><div class="p9-list">' +
         sp.filter(function (k) { return !L.isHidden(k) || L.canSee('member'); }).map(function (k) {
           var op = k.kind === 'consult' ? k.opinion : k.buy ? 'buy' : k.opinion || null;
-          return '<div class="p9-wrow"><span class="p9-m"><b><button class="p9-nm" data-a="p9" data-v="' + (L.isHidden(k) ? 'hid|' + e.id + ':' + esc(k.stock_code) : 'stock|' + esc(k.stock_code) + '|' + esc(k.stock_name)) + '">' + esc(k.stock_name) + (k.guessed ? ' (추정)' : '') + '</button>' + (L.isHidden(k) ? ' <span class="p9-tag p9-tag--hid">' + esc(p.secret_label || '히든 종목') + '</span>' : '') + (split.indexOf(k.stock_code) > -1 ? ' <span class="p9-tag">의견 갈림</span>' : '') + '</b>' +
-            '<span>' + (k.guessed ? 'AI 추정 · 확인 중' : esc(L.xName(k.expert_id, k.expert_name)) + ' 전문가' + (k.ts ? ' · ' + esc(k.ts) : '')) + '</span></span>' + (op ? L.opTag(op) : '') + star(w, k.stock_code) + '</div>';
+          return '<div class="p9-wrow"><span class="p9-m"><b><button class="p9-nm" data-a="p9" data-v="' + (L.isHidden(k) ? 'hid|' + e.id + ':' + esc(k.stock_code) : 'stock|' + esc(k.stock_code) + '|' + esc(k.stock_name)) + '">' + esc(k.stock_name) + '</button>' + (L.isHidden(k) ? ' <span class="p9-tag p9-tag--hid">' + esc(p.secret_label || '히든 종목') + '</span>' : '') + (split.indexOf(k.stock_code) > -1 ? ' <span class="p9-tag">의견 갈림</span>' : '') + '</b>' +
+            '<span>' + (k.guessed ? (L.xName(k.expert_id, k.expert_name) ? esc(L.xName(k.expert_id, k.expert_name)) + ' 자문역' : '전문가') + ' · 추정' : esc(L.xName(k.expert_id, k.expert_name)) + ' 전문가' + (k.ts ? ' · ' + esc(k.ts) : '')) + '</span></span>' + (op ? L.opTag(op) : '') + star(w, k.stock_code) + '</div>';
         }).join('') + '</div></div>';
       /* 공개 종목이 하나도 없으면 빈 카드 대신 한 줄 안내 (히든만 나온 회차 · 12/9 검수) */
       if (!sp.filter(function (k) { return !L.isHidden(k) || L.canSee('member'); }).length) body = hs.length ? '' : '<div class="p9-card"><div class="p9-h"><b>방송 종목</b></div><p class="p9-note">이 회차는 아직 정리된 종목이 없어요.</p></div>';
