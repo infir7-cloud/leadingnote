@@ -79,6 +79,7 @@ textarea{min-height:72px;resize:vertical}
 .msg.ok{background:var(--ok-soft);color:var(--ok)}
 .msg.bad{background:var(--bad-soft);color:var(--bad)}
 .msg.warn{background:var(--warn-soft);color:var(--warn)}
+#flash{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;margin:0;width:max-content;max-width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:12px 16px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);cursor:pointer;word-break:keep-all}
 .ev{display:grid;gap:6px}
 .ev .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--line)}
@@ -206,7 +207,10 @@ function combo(sel,what){
   inp.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();var f=$('li[data-v]',ul);if(f){pick(f.dataset.v);inp.blur()}}else if(ev.key==='Escape'){inp.blur()}};
   inp.onblur=function(){setTimeout(function(){ul.classList.add('hide');inp.value=label()},150)};
 }
-function flash(kind,text){S.flash={kind:kind,text:text};var el=$('#flash');if(el){el.className='msg '+kind;el.textContent=text;el.classList.remove('hide');el.scrollIntoView({block:'nearest'})}}
+/* (12/11) 알림은 화면 위에 떠 있는 토스트예요. 예전엔 본문 위쪽 알림 칸으로 스크롤해서, 아래 카드에서 버튼을 누르면 맨 위로 튀었어요.
+   성공은 3.5초, 오류·주의는 8초 뒤 사라지고, 누르면 바로 닫혀요. 스크롤은 건드리지 않아요 */
+var flashT=null;
+function flash(kind,text){S.flash={kind:kind,text:text};var el=$('#flash');if(!el)return;el.className='msg '+kind;el.textContent=text;el.setAttribute('role',kind==='bad'?'alert':'status');el.classList.remove('hide');clearTimeout(flashT);flashT=setTimeout(function(){el.classList.add('hide')},kind==='ok'?3500:8000)}
 
 // ── 로그인
 function viewLogin(msg){
@@ -294,11 +298,12 @@ function start(){
 }
 
 function shell(){
-  $('#app').innerHTML='<header><div class="hd"><div class="logo">리딩노트 <small>운영실</small></div><div class="me"><span class="em">'+esc(S.me.email)+'</span><button class="btn s" id="mfa">2단계 인증</button><button class="btn s" id="out">로그아웃</button></div></div>'+
-  '<div id="navw"><button type="button" class="nvb l" aria-label="메뉴 왼쪽으로">‹</button><nav id="nav">'+navOrder([['review','검수 대기 (비공개중)'],['reports','기록 신고'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['experts','전문가'],['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['help','설명 문구'],['pub','공개 기록 (비공개중)'],['audit','고친 기록'],['op','전문가 의견 (비공개중)'],['note','노트'],['p9','입장권 · 노출'],['set','설정']]).map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav><button type="button" class="nvb r" aria-label="메뉴 오른쪽으로">›</button></div></header>'+
+  $('#app').innerHTML='<header><div class="hd"><div class="logo">리딩노트 <small>운영실</small></div><div class="me"><span class="em">'+esc(S.me.email)+'</span><a class="btn s" style="color:inherit;text-decoration:none" href="./#admin/notice" target="_blank" rel="noopener" title="사이트 맨 위 공지 띠를 고치는 통합 관리자 화면이 새 창으로 열려요">공지 띠 고치기</a><button class="btn s" id="mfa">2단계 인증</button><button class="btn s" id="out">로그아웃</button></div></div>'+
+  '<div id="navw"><button type="button" class="nvb l" aria-label="메뉴 왼쪽으로">‹</button><nav id="nav">'+navOrder([['review','검수 대기 (비공개중)'],['reports','기록 신고'],['add','기록 올리기 (비공개중)'],['ingest','가져온 글 (비공개중)'],['experts','전문가'],['bc','방송'],['bcai','방송 AI'],['brief','오늘의 5줄'],['help','설명 문구'],['pub','공개 기록 (비공개중)'],['audit','고친 기록'],['op','전문가 의견 (비공개중)'],['note','노트'],['p9','입장권 · 브리핑'],['set','설정']]).map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+(t[0]==='review'?'<span class="badge hide" id="rvn"></span>':t[0]==='reports'?'<span class="badge hide" id="rpn"></span>':t[0]==='ingest'?'<span class="badge hide" id="ign" style="background:var(--acc)"></span>':'')+'</button>'}).join('')+'</nav><button type="button" class="nvb r" aria-label="메뉴 오른쪽으로">›</button></div></header>'+
   '<div class="wrap"><div id="cwarn" class="msg warn hide" style="margin-top:12px"></div><div id="dwarn" class="msg warn hide" style="margin-top:12px"></div><div id="flash" class="msg hide"></div><div id="main"><div class="empty">불러오는 중…</div></div></div>';
   $('#out').onclick=function(){sb.auth.signOut().then(function(){viewLogin()})};
   $('#mfa').onclick=mfaSetup;
+  $('#flash').onclick=function(){this.classList.add('hide')};
   $$('#nav button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
   initNav();
 }

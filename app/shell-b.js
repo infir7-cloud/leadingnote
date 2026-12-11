@@ -4,7 +4,7 @@
    - (11/26) 커뮤니티 자리는 '노트'(note.html · 참여형 3코너)로 바뀌었어요. 예전 커뮤니티는 지우지 않고,
      운영실 노트 설정의 '예전 커뮤니티 켜기'(site_config note_cfg.cm_on)를 켜면 전체 메뉴에 다시 보여요.
    - PC(1024px 이상): 왼쪽 240px 메뉴(5개 + 카카오 가입 카드, 로그인하면 숨김)
-   - PC(1280px 이상) 홈에서만: 오른쪽 320px 칸(이번 주 방송 많이 나온 종목 · 내 관심종목 소식 · 미니 계산기)
+   - PC(1280px 이상) 모든 탭(12/11~ · 전체 방송 기록 표 제외): 오른쪽 304px 칸(이번 주 방송 많이 나온 종목 · 내 관심종목 소식 · 미니 계산기)
    - 방송종목 · 도구 · 커뮤니티는 화면 위 세그먼트로 세부 화면을 오가요. 각 서비스 화면 안의 아래 메뉴는 숨겨요.
    - 주소: #ln · #tools · #cm · #ln/s-종목코드 등 예전 주소는 그대로 열리고, #ln/bc(이번 주 방송) · #ln/bcall(지난 방송)이 새로 생겼어요.
      #home · #bc · #my 로 열어도 해당 탭이 열려요. */
@@ -172,7 +172,7 @@
     '  #bn-seg{width:100%;max-width:840px;justify-self:center;padding:12px 16px 4px}',
     '  html.bn-bcwide #bn-seg{max-width:1180px}',
     /* 11/6 스크롤 막대는 가운데 하나만 보이게: 왼쪽 메뉴 · 오른쪽 칸은 막대를 숨기고, 휠은 가운데 화면으로 넘겨요 */
-    '  #bn-side,html.bn-home #bn-panel{scrollbar-width:none}#bn-side::-webkit-scrollbar,#bn-panel::-webkit-scrollbar{display:none}',
+    '  #bn-side,html.bn-p3 #bn-panel{scrollbar-width:none}#bn-side::-webkit-scrollbar,#bn-panel::-webkit-scrollbar{display:none}',
     '}',
     '.bn-logo{display:flex;align-items:center;gap:10px;min-height:48px;margin:0 0 8px;padding:0 6px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;border-radius:14px}',
     '.bn-logo i{flex:none;width:40px;height:40px;border-radius:12px;background:var(--accent);display:flex;align-items:center;justify-content:center}',
@@ -191,8 +191,8 @@
     '.bn-foot .bn-mi{font-size:15px;min-height:48px}',
     /* 오른쪽 칸 (PC 홈) */
     '@media (min-width:1280px){',
-    '  html.bn-home #shell .body{grid-template-columns:232px minmax(0,1fr) 304px}',
-    '  html.bn-home #bn-panel{display:flex;grid-column:3;grid-row:1/3;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding:14px 12px 20px;border-left:1px solid var(--line);background:var(--bg);scrollbar-width:thin}',
+    '  html.bn-p3 #shell .body{grid-template-columns:232px minmax(0,1fr) 304px}',
+    '  html.bn-p3 #bn-panel{display:flex;grid-column:3;grid-row:1/3;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding:14px 12px 20px;border-left:1px solid var(--line);background:var(--bg);scrollbar-width:thin}',
     '}',
     '.bn-card{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;background:var(--surface)}',
     '.bn-card h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}',
@@ -243,7 +243,7 @@
   var body = document.querySelector('#shell .body'), shell = $('shell');
   var seg = document.createElement('div'); seg.id = 'bn-seg'; seg.hidden = true; body.insertBefore(seg, $('frames'));
   var side = document.createElement('nav'); side.id = 'bn-side'; side.setAttribute('aria-label', '주요 메뉴'); body.insertBefore(side, body.firstChild);
-  var panel = document.createElement('aside'); panel.id = 'bn-panel'; panel.setAttribute('aria-label', '홈 바로 보기'); body.appendChild(panel);
+  var panel = document.createElement('aside'); panel.id = 'bn-panel'; panel.setAttribute('aria-label', '바로 보기'); body.appendChild(panel);
   var tab = document.createElement('nav'); tab.id = 'bn-tab'; tab.setAttribute('aria-label', '주요 메뉴'); shell.appendChild(tab);
   var topb = document.createElement('header'); topb.id = 'bn-top';
   topb.innerHTML = '<button type="button" class="bn-mb" data-bn="menu" aria-label="전체 메뉴 열기" aria-haspopup="dialog">' + MARK + '</button>' +
@@ -307,6 +307,8 @@
   function update(){
     var c = cur(), sig = c.tab + '|' + c.seg + '|' + c.app + '|' + c.route;
     root.classList.toggle('bn-home', c.tab === 'home');
+    /* (12/11) PC 1280px 이상 오른쪽 칸을 모든 탭에 (전체 방송 기록 표만 넓게 쓰도록 빼요 · 탭을 오갈 때 가운데 폭이 들쭉날쭉하지 않게 세부 화면에도 둬요) */
+    root.classList.toggle('bn-p3', c.route !== 'tbl');
     root.classList.toggle('bn-hasseg', !!SEG[c.tab] && !SEG_OFF[c.tab]);
     root.classList.toggle('bn-deep', isDeep(c.app));
     placeStrip(c);
@@ -318,7 +320,7 @@
       seg.hidden = false;
       seg.innerHTML = (c.tab === 'bc' ? '<button type="button" class="bn-all" data-bn-all="1"' + (c.route === 'tbl' ? ' aria-current="page"' : '') + '>' + svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 9.5v10"/>') + '<span><b>전체 방송 기록</b><small>방송·전문가 기록을 표로 한눈에</small></span>' + IC.chev + '</button>' : '') + '<div class="bn-track" role="group" aria-label="' + esc(TABS.filter(function(x){ return x[0] === c.tab; })[0][1]) + ' 화면 고르기">' + S2.map(function(s, i){ return '<button type="button" data-seg="' + i + '"' + (i === c.seg ? ' aria-current="page"' : '') + '>' + esc(s[0]) + '</button>'; }).join('') + '</div>';
     } else { seg.hidden = true; seg.innerHTML = ''; }
-    if (c.tab === 'home') drawPanel();
+    drawPanel();
   }
   ['pushState', 'replaceState'].forEach(function(k){ var o = history[k]; history[k] = function(){ var r = o.apply(this, arguments); setTimeout(update, 0); return r; }; });
   window.addEventListener('popstate', function(){ setTimeout(update, 0); });
@@ -705,7 +707,7 @@
   function syncJoin(){ var j = $('bn-join'); if (j) j.hidden = member(); }
   setInterval(syncJoin, 1500);
 
-  // ---- 오른쪽 칸 (PC 1280px 이상, 홈에서만)
+  // ---- 오른쪽 칸 (PC 1280px 이상, 12/11부터 모든 탭 · 전체 방송 기록 표만 빼요)
   var calc = { buy: '', now: '', qty: '' };
   function won(n){ return Math.round(n).toLocaleString('ko-KR') + '원'; }
   function topStocks(){
@@ -782,7 +784,7 @@
   }
   var panelSig = '';
   function drawPanel(force){
-    if (!MQ_WIDE3.matches || !root.classList.contains('bn-home')) return;
+    if (!MQ_WIDE3.matches || !root.classList.contains('bn-p3')) return;
     if (panel.contains(document.activeElement) && !force) return; // 입력 중이면 다시 그리지 않아요
     var h = panelHTML(); if (h === panelSig && !force) return; panelSig = h;
     panel.innerHTML = h;

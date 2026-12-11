@@ -242,7 +242,7 @@ begin if not is_admin() then raise exception '관리자만 할 수 있어요'; e
 create or replace function public.ops_ticket_rooms_set(p_names text[]) returns void language plpgsql security definer set search_path = public as $$
 declare n text; i int := 0;
 begin if not is_admin() then raise exception '관리자만 할 수 있어요'; end if;
-  update ln_rooms set active = false;
+  update ln_rooms set active = false where active;   -- (12/11 고침) WHERE 없는 UPDATE 는 Supabase 가 막아요(방 목록 저장 오류의 원인)
   foreach n in array p_names loop i := i + 1;
     insert into ln_rooms (id, name, sort, active) values ('r' || substr(md5(n), 1, 8), n, i, true) on conflict (id) do update set name = excluded.name, sort = excluded.sort, active = true;
   end loop; end $$;

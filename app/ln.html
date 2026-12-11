@@ -3066,6 +3066,7 @@ function toastHTML(){return S.toast?'<div class="toast" role="status">'+esc(S.to
 
 /* ---------- 렌더 ---------- */
 function render(){
+  var _y=window.scrollY||0,_k=scrKey();RPREV=RKEY;RKEY=_k;
   var root=document.documentElement;root.setAttribute('data-size',P.size);
   if(P.lite)root.classList.add('lite');else root.classList.remove('lite');
   var v=view(),main;
@@ -3075,10 +3076,14 @@ function render(){
   app.className='app'+(v&&v.t==='room'?' in-room':'')+(showJoinBar()?' has-join':'');
   if(!v&&S.tab==='home')app.className+=' is-home';
   app.innerHTML=topBar()+main+joinBar()+navBar();
+  /* (12/11) 같은 화면을 다시 그릴 때는 보던 자리를 지켜요 (버튼 누르면 맨 위로 튀던 문제) */
+  if(_k===RPREV&&_y>0&&Math.abs((window.scrollY||0)-_y)>2)window.scrollTo(0,_y);
   renderLayer();
   homeFab(!v&&S.tab==='home');
   if(document.getElementById('post-form'))updatePostPreview();
-  reportRoute(v&&v.t==='expert'?'x-'+v.id:S.tab);
+  /* (12/11) 뉴스 화면(mnews)은 S.tab 이 'home' 이라, 그대로 알리면 셸이 홈 탭으로 바꿔 버렸어요 → 'news' 로 알려요 */
+  var _r0=S.stack[0];
+  reportRoute(_r0&&_r0.t==='mnews'?'news':v&&v.t==='expert'?'x-'+v.id:S.tab);
 }
 /* 웹 주소 연동: 지금 화면을 셸에 알려 주소(#서비스/화면)·뒤로 가기·새 탭 열기가 되게 해요 */
 var LAST_ROUTE='';
@@ -3097,7 +3102,10 @@ function renderLayer(){
   document.getElementById('layer').innerHTML=sheetHTML()+pushHTML()+toastHTML();
   document.body.style.overflow=S.sheet?'hidden':'';
 }
-function top0(){window.scrollTo(0,0)}
+/* (12/11) 맨 위로: 다른 화면으로 옮겼을 때만 올려요. 같은 화면 안의 버튼(고르기·펼치기·투표 등)은 스크롤을 지켜요. 탭을 다시 누를 땐 force */
+var RKEY='',RPREV='';
+function scrKey(){return S.tab+'|'+(S.at||'')+'|'+S.stack.map(function(x){return x.t+':'+x.id}).join('/')}
+function top0(force){if(force===true||RPREV!==RKEY)window.scrollTo(0,0)}
 var toastTimer=null,pushTimer=null;
 function toast(msg){S.toast=msg;renderLayer();clearTimeout(toastTimer);toastTimer=setTimeout(function(){S.toast=null;renderLayer()},3200)}
 function snap(){return {tab:S.tab,stack:S.stack.slice(),dtab:S.dtab,room:S.room,open:Object.assign({},S.open)}}
@@ -3142,7 +3150,7 @@ function copyOut(text,okMsg){
 }
 
 var A={
-  tab:function(v){if(S.tab!==v||S.stack.length)remember();S.tab=v;S.stack=[];S.confirmReset=false;S.err='';S.wEdit=false;render();top0()},
+  tab:function(v){if(S.tab!==v||S.stack.length)remember();S.tab=v;S.stack=[];S.confirmReset=false;S.err='';S.wEdit=false;render();top0(true)},
   view:function(v){S.sheet=null;pushView(v);render();top0()},
   expert:function(v){S.push=null;S.sheet=null;pushView('expert',v);render();top0()},
   stock:function(v){S.push=null;S.sheet=null;pushView('stock',v);render();top0()},

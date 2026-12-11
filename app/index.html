@@ -745,7 +745,8 @@ if(SB.on)SITESYNC=SB.bind('site',{
 /* ===== 시작 ===== */
 applyShell();
 var h0=(location.hash||'').replace('#','');
-if(h0==='admin'){show(C.tab,null,{init:true});openAdmin('dash')}
+/* (12/11) #admin/notice 처럼 칸 이름을 붙이면 그 칸으로 바로 열어요 (운영실 「공지 띠」 버튼) */
+if(h0==='admin'||h0.indexOf('admin/')===0){var h1=h0.slice(6);show(C.tab,null,{init:true});openAdmin(SECS.some(function(x){return x[0]===h1})?h1:'dash')}
 else{var p0=parseHash();if(p0.app==='cm'&&!cmCached()){window.__lnWantCm=p0.route||'home';p0={app:'note',route:'home'}}/* 예전 커뮤니티 주소: 커뮤니티가 꺼져 있으면 노트로. 켜져 있으면 그대로 열어요 (기억해 둔 값이 틀렸으면 설정을 받은 뒤 다시 커뮤니티로) */if(NAME[p0.app])show(p0.app,p0.route||'home',{init:true});/* 11/6: 주소에 #tools처럼 서비스만 있으면 마지막 세부 화면이 아니라 그 서비스 첫 화면을 열어요 */else show(C.tab,null,{init:true})}
 /* 브라우저 뒤로·앞으로 */
 window.addEventListener('popstate',function(){
@@ -779,5 +780,7 @@ window.__shell={C:C,F:F,READY:READY,mk:mk,show:show,openAdmin:openAdmin,closeAdm
 <script src="ln-p9-screens.js?v=1"></script>
 <script src="ln-p9-tools.js?v=1"></script>
 <script src="ln-p9-note.js?v=1" async fetchpriority="low"></script>
+<!-- 12/11 패치: 박스 머리 누르면 메뉴로 · 회원 생각(여론) · 로그인 회원만 투표 -->
+<script src="ln-1211.js?v=1" defer></script>
 </body>
 </html>
