@@ -1,28 +1,37 @@
 -- 리딩노트 12/11 운영실 입장권 게시 단순화 (14_패치_1211_입장권.sql)
--- 화면: 「링크 만들기」 → 프로그램(정리 끝난 회차) · 시작 시각 · 종료 시각 → 확인
+-- 화면: 「링크 만들기」 → 프로그램 · 시작 시각 · 종료 시각 → 확인 (정리 전 · 미래 방송도 미리 만들 수 있어요)
 -- 확인 한 번에 활성 오픈카톡방마다 링크를 1개씩 만들어요(방별 유입 집계 그대로).
 -- 바뀌는 것: ln_tickets.starts_at 열 추가 · ops_ticket_issue_all 새 함수 · ops_ticket_eps(starts_at 내보내기) · ln_tier(시작 전 링크는 무효)
 -- ※ ln_tier 는 12_패치_1209.sql 원본에서 조건 한 줄만 바꿨어요. 실서버 정의가 원본과 다르면 적용하지 말고 먼저 대조해 주세요:
 --    select pg_get_functiondef('public.ln_tier(text)'::regprocedure);
--- 이 SQL 을 올리기 전에도 운영실 화면은 동작해요(예전 함수로 만들고 종료 시각만 맞춤 · 시작 시각은 적용 안 됨).
+-- 이 SQL 을 올려야 링크 만들기가 동작해요.
 begin;
 
 alter table public.ln_tickets add column if not exists starts_at timestamptz;
 
-create or replace function public.ops_ticket_issue_all(p_ep bigint, p_from timestamptz, p_until timestamptz) returns jsonb
+-- 이전 판(회차 id 받던 함수)은 지워요
+drop function if exists public.ops_ticket_issue_all(bigint, timestamptz, timestamptz);
+-- 프로그램 · 시작 · 종료만 받아요. 정리 완료 여부와 상관없이 미리 만들 수 있어요.
+-- 그 날(시작 시각 기준 한국 날짜) 회차가 없으면 빈 회차를 만들어 둬요(정리 전 상태). 정리가 끝나면 같은 링크로 종목이 보여요.
+create or replace function public.ops_ticket_issue_all(p_program bigint, p_from timestamptz, p_until timestamptz) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r record; t ln_tickets; tok text; out_ jsonb := '[]'::jsonb;
+declare r record; t ln_tickets; tok text; out_ jsonb := '[]'::jsonb; ep bigint; d date := (p_from at time zone 'Asia/Seoul')::date;
 begin if not is_admin() then raise exception '관리자만 할 수 있어요'; end if;
-  if not exists (select 1 from bc_episodes where id = p_ep and published) then raise exception '정리가 끝난 회차만 링크를 만들 수 있어요'; end if;
   if p_from is null or p_until is null then raise exception '시작 · 종료 시각을 넣어 주세요'; end if;
   if p_until <= p_from then raise exception '종료 시각이 시작 시각보다 늦어야 해요'; end if;
-  if p_until <= now() then raise exception '종료 시각이 이미 지났어요'; end if;
-  if p_until - p_from > interval '3 days' then raise exception '링크는 최대 3일까지 열 수 있어요'; end if;
+  if not exists (select 1 from bc_programs where id = p_program) then raise exception '프로그램을 찾을 수 없어요'; end if;
   if not exists (select 1 from ln_rooms where active) then raise exception '오픈카톡방을 먼저 등록해 주세요'; end if;
+  select id into ep from bc_episodes where program_id = p_program and air_date = d order by id limit 1;
+  if ep is null then
+    perform ops_bc_episode_save(jsonb_build_object('program_id', p_program, 'air_date', d, 'experts', '[]'::jsonb, 'picks', '[]'::jsonb,
+      'video_url', '', 'canceled', false, 'published', false, 'note', ''));
+    select id into ep from bc_episodes where program_id = p_program and air_date = d order by id limit 1;
+    if ep is null then raise exception '회차를 만들지 못했어요'; end if;
+  end if;
   for r in select id, name from ln_rooms where active order by sort, name loop
     tok := replace(replace(encode(extensions.gen_random_bytes(18), 'base64'), '/', '_'), '+', '-');
     insert into ln_tickets (token, ep_id, room_id, kind, starts_at, until, created_by)
-      values (tok, p_ep, r.id, 'main', p_from, p_until, auth.uid()) returning * into t;
+      values (tok, ep, r.id, 'main', p_from, p_until, auth.uid()) returning * into t;
     out_ := out_ || jsonb_build_array(jsonb_build_object('id', t.id, 'room_name', r.name, 'starts_at', t.starts_at, 'until', t.until,
       'url', 'https://leadingnote.co.kr/app/?t=' || t.token || '#ln/bc'));
   end loop;
