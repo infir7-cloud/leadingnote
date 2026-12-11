@@ -445,7 +445,7 @@
   /* ───────── 방송 피드 2 (서버가 노출 단계를 판단) ───────── */
   function ticket() {   /* ⑦1: 주소의 ?t= 는 셸이 쿠키로 옮기고 주소창에서 지워요 */
     var t = null;
-    try { var u = new URL(T.location.href); t = u.searchParams.get('t'); if (t) { document.cookie = 'ln_t=' + encodeURIComponent(t) + ';path=/;max-age=21600;samesite=lax;secure'; u.searchParams.delete('t'); T.history.replaceState(T.history.state, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { }
+    try { var u = new URL(T.location.href); t = u.searchParams.get('t'); if (t) { document.cookie = 'ln_t=' + encodeURIComponent(t) + ';path=/;max-age=43200;samesite=lax;secure'; u.searchParams.delete('t'); T.history.replaceState(T.history.state, '', u.pathname + (u.search || '') + u.hash); } } catch (e) { }
     if (!t) { var m = document.cookie.match(/(?:^|;\s*)ln_t=([^;]+)/); t = m ? decodeURIComponent(m[1]) : null; }
     return t;
   }
@@ -456,14 +456,28 @@
     var v2no = false; try { v2no = !TK && Date.now() - (+localStorage.getItem('ln.v2no') || 0) < 216e5; } catch (e) { }
     if (v2no) { P9.feed2 = null; P9.at = Date.now(); return redraw(); }
     q(c.rpc('bc_feed2', { p_t: TK || null })).then(function (r) {
-      if (r && !r.error && r.data) { P9.feed2 = r.data; try { localStorage.removeItem('ln.v2no'); } catch (e) { } if (r.data.ticket_bad) { TK = null; document.cookie = 'ln_t=;path=/;max-age=0'; } }
+      if (r && !r.error && r.data) { P9.feed2 = r.data; try { localStorage.removeItem('ln.v2no'); } catch (e) { } if (r.data.ticket_bad) { TK = null; document.cookie = 'ln_t=;path=/;max-age=0'; } tkCheck(c, r.data); }
       else { P9.feed2 = null;   /* 옛 서버: bc_feed 그대로 (legacy) */
         if (r && r.error && (r.error.code === 'PGRST202' || /404|not find the function/i.test(String(r.error.message || '')))) { try { localStorage.setItem('ln.v2no', String(Date.now())); } catch (e) { } } }
       P9.at = Date.now(); redraw();
     });
   }
+  /* (패치 18) 미리 받은 입장권: 아직 안 열렸으면 「아직 열리지 않았어요」를 보여 주고, 열리는 시각에 다시 불러요 */
+  var tkTimer = null;
+  function tkCheck(c, f) {
+    if (!TK || !f || f.tier !== 'public' || f.ticket_bad) { if (P9.tkst) { P9.tkst = null; } return; }
+    q(c.rpc('ln_ticket_status', { p_t: TK })).then(function (r) {
+      var s = r && !r.error ? r.data : null;
+      P9.tkst = s && s.state === 'wait' ? s : null;
+      if (tkTimer) { clearTimeout(tkTimer); tkTimer = null; }
+      var at = P9.tkst && P9.tkst.opens_at ? Date.parse(P9.tkst.opens_at) - Date.now() : NaN;
+      if (at > 0 && at < 12 * 3600e3) tkTimer = setTimeout(load2, at + 3000);
+      redraw();
+    });
+  }
   function redraw() { var w = lnWin(); try { if (w && w.__p9) w.render(); } catch (e) { } }
   P9.redraw = redraw;
+  P9.lib.tkst = function () { return P9.tkst || null; };
   /* ⑤0 시세 스위치: 코드 스위치(LN_PX) + 운영실 스위치(서버 price_on) 둘 다 켜졌을 때만. 서버 응답 전에는 끔으로 봐요 */
   T.__lnPxOn = function () { try { if (T.LN_PX !== true) return false; var f = feed(); return !!(f && f.price_on === true); } catch (e) { return false; } };
   load2(); setInterval(load2, 10 * 60e3);

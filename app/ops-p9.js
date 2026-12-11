@@ -4,7 +4,7 @@
 (function(){
   /* (12/11) 브라우저 기본 확인창 대신 운영실 화면 안 창(ops.html 의 opsAsk). 없으면 예전 방식으로 */
   function ASK(o){ return window.opsAsk ? window.opsAsk(o) : Promise.resolve(o.input ? prompt(o.body, o.input.value) : confirm(o.body)); }
-  var V = { briefs: null, bsel: null, news: null, tab: 'ticket', eps: null, rooms: null, issued: {}, stats: null, limits: null, limitOn: null, themes: null, pending: null, terms: null, err: null };
+  var V = { briefs: null, bsel: null, news: null, tab: 'ticket', eps: null, rooms: null, progs: null, prep: {}, show: {}, stats: null, limits: null, limitOn: null, themes: null, pending: null, terms: null, err: null };
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rpc(C, fn, args){ return Promise.resolve(C.sb.rpc(fn, args || {})).then(function(r){ if (r.error) throw r.error; return r.data; }); }
   function err(e){ return String((e && e.message) || e || '').replace(/^.*?exception:\s*/i, ''); }
@@ -13,7 +13,8 @@
 
   function load(C, what){
     var j = [];
-    if (what === 'ticket') j.push(rpc(C, 'ops_ticket_eps', { p_days: 10 }).then(function(d){ V.eps = d || []; }), rpc(C, 'ops_ticket_rooms').then(function(d){ V.rooms = d || []; }));
+    if (what === 'ticket') j.push(rpc(C, 'ops_ticket_eps', { p_days: 10 }).then(function(d){ V.eps = d || []; }), rpc(C, 'ops_ticket_rooms').then(function(d){ V.rooms = d || []; }),
+      V.progs ? null : Promise.resolve(C.sb.from('bc_programs').select('id,name,weekday,air_time,duration_min,every_weeks,start_date,active,sort').order('sort')).then(function(r){ if (r.error) throw r.error; V.progs = (r.data || []).filter(function(x){ return x.active !== false; }); }));
     if (what === 'stats') j.push(rpc(C, 'ops_ticket_stats', { p_days: 7 }).then(function(d){ V.stats = d || []; }));
     if (what === 'limit') j.push(rpc(C, 'ops_limit_list').then(function(d){ V.limits = (d && d.rows) || []; V.limitOn = !!(d && d.on); V.phoneOk = !!(d && d.phone_ok); }));
     if (what === 'theme') j.push(rpc(C, 'ops_theme_dict').then(function(d){ V.themes = d || []; }), rpc(C, 'ops_theme_pending', { p_limit: 200 }).then(function(d){ V.pending = d || []; }));
@@ -22,26 +23,67 @@
     if (what === 'term') j.push(rpc(C, 'ops_term_list').then(function(d){ V.terms = d || []; }));
     return Promise.all(j).then(function(){ V.err = null; }, function(e){ V.err = err(e); });
   }
-  function msgFor(ep, room, t){   /* 방장 게시 문구 고정 양식 (⑦1) — 종목명은 절대 넣지 않아요 */
+  /* 방장 게시 문구 고정 양식 (⑦1) — 종목명은 절대 넣지 않아요
+     pre  : 미리 올리는 예고 문구 (힌트 없음 · 정리 전에도 올릴 수 있어요)
+     post : 정리 공개 뒤 문구 (히든 힌트 포함) */
+  function epTitle(ep){ return '[' + ep.program_name + ' ' + ep.air_date.slice(5).replace('-', '/') + ' 방송 종목 정리'; }
+  function whenTxt(ep, t){
+    if (t.state === 'open' || t.state === 'closed') return kt(t.until) + '까지 열려요';
+    if (ep.published && t.opens) return kt(t.opens) + '에 열리고 30분 동안 볼 수 있어요';
+    return (t.opens_at ? kt(t.opens_at) + ' 이후 정리가 공개되면' : '방송이 끝나고 정리가 공개되면') + ' 열리고, 열린 뒤 30분 동안 볼 수 있어요';
+  }
+  function msgFor(ep, t, kind){
+    var url = t.url || '', foot = '※ 방송에서 나온 내용을 기록한 정보예요. 투자 권유가 아니에요.';
+    if (kind === 'pre') return epTitle(ep) + ' 예고]\n오늘 방송에서 나온 종목을 정리해서 이 링크로 먼저 보여 드려요.\n👉 ' + url + '\n(' + whenTxt(ep, t) + ')\n' + foot;
     var hs = (ep.hints || []).map(function(h){ return '· 힌트 ' + h.hint + (h.sector ? ' / ' + h.sector : '') + (h.market ? ' / ' + h.market : ''); }).join('\n');
-    return '[' + ep.program_name + ' ' + ep.air_date.slice(5).replace('-', '/') + ' 방송 종목 정리]\n' +
-      '오늘 방송에서 나온 종목 ' + ep.pick_count + '개를 정리했어요.\n' + (hs ? '오늘의 히든 종목\n' + hs + '\n' : '') +
-      '👉 ' + t.url + '\n(' + kt(t.until) + '까지 열려요)\n' +
-      '※ 방송에서 나온 내용을 기록한 정보예요. 투자 권유가 아니에요.';
+    return epTitle(ep) + ']\n오늘 방송에서 나온 종목 ' + ep.pick_count + '개를 정리했어요.\n' + (hs ? '오늘의 히든 종목\n' + hs + '\n' : '') +
+      '👉 ' + url + '\n(' + whenTxt(ep, t) + ')\n' + foot;
+  }
+  /* 한국 시각 입력칸(datetime-local) ↔ 서버 시각 */
+  function kIso(v){ v = String(v || '').trim().replace(' ', 'T'); return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? v + ':00+09:00' : null; }
+  function kLocal(iso){ var d = new Date(iso); if (isNaN(d)) return ''; return new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 16); }
+  function addDay(ymd, n){ return new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  /* 편성표 기준 다음 방송일 (운영실 편성표 규칙 progOn 이 있으면 그걸 써요) */
+  function nextAir(p){
+    var all = V.progs || [], d0 = todayK();
+    for (var i = 0; i < 70; i++) { var d = addDay(d0, i), wd = new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay() || 7;
+      if (typeof window.progOn === 'function' ? window.progOn(p, d, all) : +p.weekday === wd) return d; }
+    return d0;
+  }
+  function endOf(ep){ var t = String(ep.air_time || '20:30').slice(0, 5); var ms = Date.parse(ep.air_date + 'T' + t + ':00+09:00') + (+ep.duration_min || 60) * 60e3; return kLocal(new Date(ms).toISOString()); }
+  function tState(ep, t){
+    if (t.state === 'open') return '<b style="color:var(--ok,#1a7f37)">열림</b> · ' + kt(t.until) + '까지';
+    if (t.state === 'closed') return '닫힘' + (t.until ? ' · ' + kt(t.until) : '');
+    return '<b>열림 대기</b> · ' + (ep.published && t.opens ? kt(t.opens) + '에 열려요' : t.opens_at ? kt(t.opens_at) + ' 이후 정리 공개 때 열려요' : '정리 공개 순간 열려요');
   }
   function vTicket(m, C){
     if (!V.eps) { m.innerHTML += '<div class="card empty">불러오는 중…</div>'; return load(C, 'ticket').then(function(){ draw(m, C); }); }
-    var rooms = V.rooms || [];
-    m.innerHTML += '<div class="card"><h3>게시 규칙</h3><p class="small">회차 정리가 끝난 뒤에만 링크를 만들어요. 본방은 정리 완료 +30분, 재방은 재방 끝 +30분에 닫혀요. 방마다 다른 링크라, 링크가 밖에서 돌면 어느 방에서 나갔는지 「방별 유입」에서 보여요. 링크 미리보기에는 종목명이 나오지 않아요.</p>' +
+    var rooms = V.rooms || [], progs = V.progs || [];
+    m.innerHTML += '<div class="card"><h3>게시 규칙</h3><p class="small">본방 링크는 정리 전에도 미리 만들 수 있어요. 정리가 공개되는 순간(열림 시각을 정했으면 그 시각, 둘 중 늦은 때) 열리고 30분 뒤 닫혀요. 열리기 전에 누르면 「아직 열리지 않았어요」로 보여요. 재방 링크는 정리가 끝난 회차만 만들고, 만든 때부터 30분 열려요. 방마다 다른 링크라 「방별 유입」에서 어느 방 링크가 밖에서 도는지 보여요. 링크 미리보기와 게시 문구에는 종목명이 나오지 않아요.</p>' +
       '<p class="small">오픈카톡방: ' + (rooms.length ? rooms.map(function(r){ return esc(r.name); }).join(' · ') : '아직 없어요') + ' <button class="btn s" data-p9o="rooms">방 목록 고치기</button></p></div>';
+    /* 프로그램 · 날짜로 회차 준비 (없으면 편성표 기준으로 새로 만들어요) */
+    var pv = V.prep.p || (progs[0] && progs[0].id) || '', pp = progs.filter(function(x){ return x.id === pv; })[0];
+    m.innerHTML += '<div class="card"><h3>방송 회차 고르기</h3><p class="small">아직 방송 전이라 목록에 없는 회차도 여기서 골라 링크를 미리 만들 수 있어요.</p>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1 1 160px"><b>프로그램</b><select class="inp" id="p9-pp">' + progs.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === pv ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f" style="flex:1 1 140px"><b>방송 날짜</b><input type="date" class="inp" id="p9-pd" value="' + esc(V.prep.d || (pp ? nextAir(pp) : todayK())) + '"></label>' +
+      '<button class="btn s" data-p9o="prep"' + (progs.length ? '' : ' disabled') + '>이 회차로 링크 준비</button></div></div>';
     m.innerHTML += (V.eps.length ? V.eps : []).map(function(ep){
-      var ready = !!ep.published, k = ep.id;
-      return '<div class="card"><h3>' + esc(ep.program_name) + ' · ' + esc(ep.air_date) + '<span class="meta">' + (ready ? '정리 완료 · 종목 ' + ep.pick_count + '개' : '아직 정리 전') + '</span></h3>' +
-        (ready ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + rooms.map(function(r){ return '<button class="btn s" data-p9o="issue" data-ep="' + k + '" data-room="' + esc(r.id) + '" data-kind="main">' + esc(r.name) + ' · 본방</button><button class="btn s ghost" data-p9o="issue" data-ep="' + k + '" data-room="' + esc(r.id) + '" data-kind="re">재방</button>'; }).join('') + '</div>' : '<p class="small">정리가 끝나면 여기서 링크를 만들 수 있어요.</p>') +
-        (ep.tickets || []).map(function(t){ var mine = V.issued[t.id]; return '<div class="card" style="margin-top:8px"><p class="small">' + esc(t.room_name) + ' · ' + (t.kind === 're' ? '재방' : '본방') + ' · ' + kt(t.until) + '까지 · 들어온 수 ' + (t.hits || 0) + ' · 만료 뒤 시도 ' + (t.late_hits || 0) + '</p>' +
-          (mine ? '<textarea class="inp" rows="7" readonly style="width:100%">' + esc(msgFor(ep, null, mine)) + '</textarea><div class="row" style="gap:6px;margin-top:6px"><button class="btn s" data-p9o="copy" data-id="' + t.id + '">게시 문구 복사</button>' : '<div class="row" style="gap:6px;margin-top:6px">') +
-          '<button class="btn s ghost" data-p9o="extend" data-id="' + t.id + '">30분 늘리기</button><button class="btn s ghost" data-p9o="close" data-id="' + t.id + '">지금 닫기</button></div></div>'; }).join('') + '</div>';
-    }).join('') || '<div class="card empty">최근 10일 회차가 없어요.</div>';
+      var ready = !!ep.published, k = ep.id, hot = V.prep.ep === k;
+      var openIn = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:6px"><label class="f" style="flex:1 1 200px"><b>본방 링크 열림 시각</b><input type="datetime-local" class="inp" data-p9open="' + k + '" value="' + esc(V.prep['o' + k] || '') + '"><i>비우면 정리가 공개되는 순간 열려요. 정한 시각이 정리보다 이르면 정리 공개 때 열려요.</i></label>' +
+        '<button class="btn s ghost" data-p9o="openend" data-ep="' + k + '">방송 끝 시각</button><button class="btn s ghost" data-p9o="openclr" data-ep="' + k + '">비우기</button></div>';
+      return '<div class="card"' + (hot ? ' style="outline:2px solid var(--brand,#3b6cff)"' : '') + ' data-p9ep="' + k + '"><h3>' + esc(ep.program_name) + ' · ' + esc(ep.air_date) + '<span class="meta">' + (ready ? '정리 완료 · 종목 ' + ep.pick_count + '개' : '아직 정리 전 · 링크 미리 만들기 가능') + '</span></h3>' +
+        openIn + '<div class="row" style="gap:6px;flex-wrap:wrap">' + rooms.map(function(r){ return '<button class="btn s" data-p9o="issue" data-ep="' + k + '" data-room="' + esc(r.id) + '" data-kind="main">' + esc(r.name) + ' · 본방' + (ready ? '' : ' 미리') + '</button>' +
+          (ready ? '<button class="btn s ghost" data-p9o="issue" data-ep="' + k + '" data-room="' + esc(r.id) + '" data-kind="re">재방</button>' : ''); }).join('') + '</div>' +
+        (ep.tickets || []).map(function(t){ var sh = V.show[t.id];
+          return '<div class="card" style="margin-top:8px"><p class="small">' + esc(t.room_name) + ' · ' + (t.kind === 're' ? '재방' : '본방') + ' · ' + tState(ep, t) + ' · 들어온 수 ' + (t.hits || 0) + ' · 만료 뒤 시도 ' + (t.late_hits || 0) + '</p>' +
+            (sh ? '<textarea class="inp" rows="7" readonly style="width:100%">' + esc(msgFor(ep, t, sh)) + '</textarea>' : '') +
+            '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">' +
+            (t.state !== 'closed' && t.kind === 'main' ? '<button class="btn s' + (sh === 'pre' ? '' : ' ghost') + '" data-p9o="msg" data-v="pre" data-id="' + t.id + '">예고 문구</button>' : '') +
+            (ready && t.state !== 'closed' ? '<button class="btn s' + (sh === 'post' ? '' : ' ghost') + '" data-p9o="msg" data-v="post" data-id="' + t.id + '">정리 공개 문구</button>' : '') +
+            (sh ? '<button class="btn s" data-p9o="copy" data-id="' + t.id + '">복사</button>' : '') +
+            (t.state === 'wait' && t.kind === 'main' ? '<button class="btn s ghost" data-p9o="setopen" data-id="' + t.id + '" data-v="' + esc(t.opens_at ? kLocal(t.opens_at) : '') + '">열림 시각 바꾸기</button>' : '<button class="btn s ghost" data-p9o="extend" data-id="' + t.id + '">30분 늘리기</button>') +
+            (t.state !== 'closed' ? '<button class="btn s ghost" data-p9o="close" data-id="' + t.id + '">지금 닫기</button>' : '') + '</div></div>'; }).join('') + '</div>';
+    }).join('') || '<div class="card empty">최근 10일 · 미리 만든 회차가 없어요. 위에서 프로그램과 날짜를 골라 주세요.</div>';
   }
   function vStats(m, C){
     if (!V.stats) { m.innerHTML += '<div class="card empty">불러오는 중…</div>'; return load(C, 'stats').then(function(){ draw(m, C); }); }
@@ -149,8 +191,32 @@
         var box = b.closest('[data-ni]'), one = a === 'nsave' ? ((box.querySelector('[data-n1]') || {}).value || '') : null;
         return rpc(C, 'ops_news_save', { p_d: r.d, p_ord: r.ord, p_headline: r.headline, p_one: one, p_hidden: a === 'nhide' ? !r.hidden : null }).then(function(){ V.news = null; return load(C, 'news'); }).then(done(a === 'nsave' ? '한 줄을 저장했어요.' : r.hidden ? '다시 보이게 했어요.' : '숨겼어요. 화면 · 복사 · 이미지에서 빠져요.'), fail);
       }
-      if (a === 'issue') { b.disabled = true; return rpc(C, 'ops_ticket_issue', { p_ep: +b.getAttribute('data-ep'), p_room: b.getAttribute('data-room'), p_kind: b.getAttribute('data-kind') }).then(function(t){ V.issued[t.id] = t; V.eps = null; return load(C, 'ticket'); }).then(done('링크를 만들었어요. 문구를 복사해 방에 올려 주세요.'), function(x){ b.disabled = false; fail(x); }); }
-      if (a === 'copy') { var ta = b.closest('.card').querySelector('textarea'); if (ta) { ta.select(); try { navigator.clipboard.writeText(ta.value).then(function(){ C.flash('ok', '복사했어요.'); }); } catch (x) { document.execCommand('copy'); } } return; }
+      if (a === 'issue') {
+        var ep0 = b.getAttribute('data-ep'), kind = b.getAttribute('data-kind'), oin = m.querySelector('[data-p9open="' + ep0 + '"]'), ov = oin ? oin.value : '', opens = null;
+        if (kind === 'main' && ov) { opens = kIso(ov); if (!opens) return C.flash('bad', '열림 시각을 확인해 주세요'); V.prep['o' + ep0] = ov; }
+        b.disabled = true;
+        return rpc(C, 'ops_ticket_issue', { p_ep: +ep0, p_room: b.getAttribute('data-room'), p_kind: kind, p_opens: opens }).then(function(t){ V.show[t.id] = kind === 'main' && t.state === 'wait' ? 'pre' : 'post'; V.eps = null; return load(C, 'ticket'); })
+          .then(done(kind === 're' ? '재방 링크를 만들었어요. 지금부터 30분 열려요.' : '링크를 만들었어요. 문구를 복사해 방에 올려 주세요.'), function(x){ b.disabled = false; fail(x); });
+      }
+      if (a === 'prep') {
+        var pid = (m.querySelector('#p9-pp') || {}).value, pd = (m.querySelector('#p9-pd') || {}).value;
+        if (!pid || !pd) return C.flash('bad', '프로그램과 날짜를 골라 주세요');
+        V.prep.p = pid; V.prep.d = pd; b.disabled = true;
+        return rpc(C, 'ops_ticket_prepare', { p_program: pid, p_date: pd }).then(function(r){ V.prep.ep = r.id; V.eps = null; return load(C, 'ticket').then(function(){ return r; }); })
+          .then(function(r){ C.flash('ok', r.created ? '회차를 새로 만들었어요. 아래에서 링크를 만들어 주세요.' : '이미 있는 회차예요. 아래에서 링크를 만들어 주세요.'); draw(m, C);
+            var el = m.querySelector('[data-p9ep="' + r.id + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, function(x){ b.disabled = false; fail(x); });
+      }
+      if (a === 'openend' || a === 'openclr') {
+        var e1 = (V.eps || []).filter(function(x){ return String(x.id) === b.getAttribute('data-ep'); })[0], inp = m.querySelector('[data-p9open="' + b.getAttribute('data-ep') + '"]');
+        if (inp) { inp.value = a === 'openclr' || !e1 ? '' : endOf(e1); V.prep['o' + b.getAttribute('data-ep')] = inp.value; } return;
+      }
+      if (a === 'copy') { var ta = b.closest('.card').querySelector('textarea'); if (ta) { ta.select(); try { navigator.clipboard.writeText(ta.value).then(function(){ C.flash('ok', '복사했어요.'); }, function(){ document.execCommand('copy'); C.flash('ok', '복사했어요.'); }); } catch (x) { document.execCommand('copy'); C.flash('ok', '복사했어요.'); } } return; }
+      if (a === 'msg') { V.show[id] = V.show[id] === b.getAttribute('data-v') ? null : b.getAttribute('data-v'); return draw(m, C); }
+      if (a === 'setopen') {
+        return ASK({ title: '열림 시각 바꾸기', body: '한국 시각으로 적어 주세요 (예: ' + todayK() + ' 21:40). 비우면 정리가 공개되는 순간 열려요.', input: { placeholder: 'YYYY-MM-DD HH:MM', value: (b.getAttribute('data-v') || '').replace('T', ' ') }, ok: '바꾸기' }).then(function(v){
+          if (v == null) return; var iso = String(v).trim() ? kIso(v) : null; if (String(v).trim() && !iso) return C.flash('bad', '시각 모양을 확인해 주세요 (예: ' + todayK() + ' 21:40)');
+          return rpc(C, 'ops_ticket_set_open', { p_id: +id, p_opens: iso }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('열림 시각을 바꿨어요. 이미 올린 예고 문구의 시각도 고쳐 주세요.'), fail); });
+      }
       if (a === 'extend') return rpc(C, 'ops_ticket_extend', { p_id: +id, p_min: 30 }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('30분 늘렸어요.'), fail);
       if (a === 'close') return rpc(C, 'ops_ticket_extend', { p_id: +id, p_min: 0 }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('닫았어요.'), fail);
       if (a === 'rooms') { return ASK({ title: '오픈카톡방 목록 고치기', body: '오픈카톡방 이름을 쉼표(,)로 구분해 적어 주세요. 방마다 링크가 따로 만들어져요.', input: { placeholder: '예: 공개, 앵글, 발견', value: (V.rooms || []).map(function(r){ return r.name; }).join(', ') }, ok: '저장' }).then(function(v){ if (v == null) return; return rpc(C, 'ops_ticket_rooms_set', { p_names: v.split(',').map(function(s){ return s.trim(); }).filter(Boolean) }).then(function(){ V.eps = null; return load(C, 'ticket'); }).then(done('방 목록을 고쳤어요.'), fail); }); }

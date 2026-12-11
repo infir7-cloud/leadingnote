@@ -125,7 +125,13 @@
       (list.length > shown.length ? '<button class="p9-btn p9-btn--soft p9-btn--block" data-a="p9" data-v="bmore">지난 회차 더 보기 (' + (list.length - shown.length) + ')</button>' : ''), 'p9-bc');
   }
   function ticketBanner(e) {
-    var f = L.feed(); if (!f || L.tier() !== 'ticket' || !f.ticket) return '';
+    var f = L.feed(), ws = L.tkst && L.tkst();
+    if (ws && f && L.tier() !== 'ticket' && (!e || String(ws.ep_id) === String(e.id))) {   /* (패치 18) 미리 받은 링크 · 열리기 전 */
+      var o = Date.parse(ws.opens_at), ok = isNaN(o) ? null : new Date(o + 9 * 3600e3), at = ok ? (ok.getUTCMonth() + 1) + '/' + ok.getUTCDate() + ' ' + ('0' + ok.getUTCHours()).slice(-2) + ':' + ('0' + ok.getUTCMinutes()).slice(-2) : '';
+      return '<div class="p9-banner" role="status"><b>아직 열리지 않았어요</b><span>' + L.esc((ws.program_name ? ws.program_name + ' ' : '') + (ws.air_date ? L.md(ws.air_date) + ' ' : '') + '방송 종목은 ') +
+        (at ? L.esc(at) + '에 열려요' : '방송이 끝나고 정리가 공개되면 열려요') + '. 열린 뒤 30분 동안 볼 수 있어요. 이 화면을 켜 두면 열릴 때 바로 바뀌어요.</span></div>';
+    }
+    if (!f || L.tier() !== 'ticket' || !f.ticket) return '';
     if (e && String(f.ticket.ep_id) !== String(e.id)) return '';
     var t = Date.parse(f.ticket.until), left = isNaN(t) ? '' : Math.max(0, Math.round((t - Date.now()) / 60000));
     var k = isNaN(t) ? '' : new Date(t + 9 * 3600e3), hh = k ? ('0' + k.getUTCHours()).slice(-2) + ':' + ('0' + k.getUTCMinutes()).slice(-2) : '';
