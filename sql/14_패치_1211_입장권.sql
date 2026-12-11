@@ -5,3 +5,4 @@
 alter table public.ln_tickets add column if not exists fixed boolean not null default false;
 -- ln_ticket_win: if t.fixed and t.opens_at is not null and t.until is not null then (시작~종료로 판정) 분기 추가
 -- ops_ticket_issue_all(p_program text, p_from timestamptz, p_until timestamptz): 그 날 회차가 없으면 빈 회차를 만들고, 활성 방마다 fixed 링크 1개씩
+-- (추가) ticket_after_midnight_1211: 새벽 6시 전 시작이면 전날 회차에 붙여요(자정 넘은 재방)
